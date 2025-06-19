@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+mkdir -p build
 cd build
 echo "Building project..."
 echo "Running CMake to configure the project..."

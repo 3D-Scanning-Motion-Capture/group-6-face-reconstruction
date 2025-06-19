@@ -25,7 +25,7 @@ target_link_libraries( ${PROJECT_NAME} ${OpenCV_LIBS} )
 
 
 add_executable(webcam src/webcam.cpp)
-target_link_libraries(webcam ${OpenCV_LIBS} )
+target_link_libraries(webcam ${OpenCV_LIBS} dlib::dlib)
 
 
 add_executable(helper src/helper.cpp)  # if you want to test helper.cpp as a standalone
