@@ -3,10 +3,13 @@ import dlib
 
 # Load the detector and predictor
 detector = dlib.get_frontal_face_detector()
-predictor = dlib.shape_predictor("shape_predictor_68_face_landmarks.dat")
+predictor = dlib.shape_predictor("./data/shape_predictor_68_face_landmarks.dat")
 
 # Read the image
-img = cv2.imread("R.png")
+img = cv2.imread("./data/arnold.jpg")
+if img is None:
+    raise ValueError("Image not found. Please check the path.")
+
 gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
 # Detect faces
