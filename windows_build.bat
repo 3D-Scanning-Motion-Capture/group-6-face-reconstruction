@@ -17,7 +17,7 @@ rem Run CMake configuration
 cmake ..
 
 rem Build the project
-cmake --build .
+cmake --build . --config Release
 
 rem Return to the project root
 popd
