@@ -1,9 +1,9 @@
 #include <dlib/image_processing/frontal_face_detector.h>
-#include <dlib/image_processing/render_face_detections.h>
+#include <dlib/image_processing/shape_predictor.h>
 #include <dlib/image_processing.h>
-#include <dlib/gui_widgets.h>
 #include <dlib/image_io.h>
 #include <iostream>
+#include <fstream>
 
 using namespace dlib;
 using namespace std;
@@ -16,7 +16,7 @@ int main(int argc, char** argv)
         if (argc == 1)
         {
             cout << "Call this program like this:" << endl;
-            cout << "./face_landmark_detection_ex shape_predictor_68_face_landmarks.dat faces/*.jpg" << endl; 
+            cout << "./face_landmark_detection_ex faces/*.jpg" << endl; 
             return 0;
         }
 
@@ -26,8 +26,6 @@ int main(int argc, char** argv)
         shape_predictor sp;
         deserialize("data/shape_predictor_68_face_landmarks.dat") >> sp;
 
-
-        image_window win, win_faces;
         // Loop over all the images provided on the command line.
         for (int i = 1; i < argc; ++i)
         {
@@ -48,28 +46,30 @@ int main(int argc, char** argv)
             for (unsigned long j = 0; j < dets.size(); ++j)
             {
                 full_object_detection shape = sp(img, dets[j]);
-                cout << "number of parts: "<< shape.num_parts() << endl;
-                cout << "pixel position of first part:  " << shape.part(0) << endl;
-                cout << "pixel position of second part: " << shape.part(1) << endl;
-                // You get the idea, you can get all the face part locations if
-                // you want them.  Here we just store them in shapes so we can
-                // put them on the screen.
+                cout << "Face " << j << " - number of landmarks: " << shape.num_parts() << endl;
+                
+                // Print all landmark coordinates
+                for (unsigned long k = 0; k < shape.num_parts(); ++k)
+                {
+                    cout << "  Landmark " << k << ": (" << shape.part(k).x() << ", " << shape.part(k).y() << ")" << endl;
+                }
+                
                 shapes.push_back(shape);
             }
 
-            // Now let's view our face poses on the screen.
-            win.clear_overlay();
-            win.set_image(img);
-            win.add_overlay(render_face_detections(shapes));
-
-            // We can also extract copies of each face that are cropped, rotated upright,
-            // and scaled to a standard size as shown here:
+            // Extract and save face chips
             dlib::array<array2d<rgb_pixel> > face_chips;
             extract_image_chips(img, get_face_chip_details(shapes), face_chips);
-            win_faces.set_image(tile_images(face_chips));
+            
+            // Save each face chip as a separate image
+            for (unsigned long j = 0; j < face_chips.size(); ++j)
+            {
+                string output_filename = "face_" + to_string(i) + "_" + to_string(j) + ".jpg";
+                save_jpeg(face_chips[j], output_filename);
+                cout << "Saved face chip: " << output_filename << endl;
+            }
 
-            cout << "Hit enter to process the next image..." << endl;
-            cin.get();
+            cout << "Finished processing " << argv[i] << endl << endl;
         }
     }
     catch (exception& e)
