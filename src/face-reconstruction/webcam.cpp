@@ -8,11 +8,8 @@
 #include <dlib/image_processing.h>
 #include <dlib/image_io.h>
 #include <dlib/image_processing/frontal_face_detector.h>
-#include <dlib/image_processing/render_face_detections.h>
-
 #include <dlib/image_io.h>
 #include <dlib/opencv/cv_image.h>
-#include <dlib/gui_widgets.h>
 
 
 void displayWebcam()
@@ -65,8 +62,6 @@ void webcamLandmarkDetection()
     dlib::shape_predictor sp;
     dlib::deserialize("data/shape_predictor_68_face_landmarks.dat") >> sp;
 
-    dlib::image_window win, win_faces;
-
     cv::Mat frame;
     std::cout << "Press 'q' to quit the video feed." << std::endl;
 
@@ -83,7 +78,7 @@ void webcamLandmarkDetection()
         dlib::array2d<dlib::rgb_pixel> img;
         dlib::assign_image(img, dlib::cv_image<dlib::bgr_pixel>(frame));
         
-        // detet faces in frame
+        // detect faces in frame
         std::vector<dlib::rectangle> dets = detector(img);
         
         std::vector<dlib::full_object_detection> shapes;
@@ -92,10 +87,17 @@ void webcamLandmarkDetection()
             dlib::full_object_detection shape = sp(img, dets[j]);
             shapes.push_back(shape);
         }
-            
-        win.clear_overlay();
-        win.set_image(img);
-        win.add_overlay(dlib::render_face_detections(shapes));
+        
+        // Print detection results to console instead of GUI
+        if (!dets.empty()) {
+            std::cout << "Detected " << dets.size() << " faces with " << shapes.size() << " landmark sets" << std::endl;
+        }
+
+        // Show OpenCV frame with basic face rectangles
+        for (const auto& det : dets) {
+            cv::rectangle(frame, cv::Point(det.left(), det.top()), cv::Point(det.right(), det.bottom()), cv::Scalar(0, 255, 0), 2);
+        }
+        cv::imshow("Webcam Feed", frame);
 
         // Exit on 'q' key press
         if (cv::waitKey(1) == 'q') {
