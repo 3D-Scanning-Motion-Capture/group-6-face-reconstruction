@@ -1,4 +1,4 @@
-okay,FROM linuxserver/code-server:latest
+FROM linuxserver/code-server:latest
 
 RUN apt-get -y update && apt-get install -y
 
@@ -40,7 +40,7 @@ RUN apt-get -y install libgoogle-glog-dev
 # WORKDIR /build_image/ceres-solver
 # RUN mkdir build
 # WORKDIR /build_image/ceres-solver/build
-# RUN cmake .. -DMINIGLOG=ON -DGFLAGS=OFF -DBUILD_DOCUMENTATION=OFF 
+# RUN cmake .. -DMINIGLOG=ON -DGFLAGS=OFF -DBUILD_DOCUMENTATION=OFF
 # RUN make -j 4
 # RUN make install
 # ->
