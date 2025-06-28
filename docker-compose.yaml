@@ -13,7 +13,11 @@ services:
       - DEFAULT_WORKSPACE=/config/workspace #optional
     volumes:
       - ./app/config:/config
-      - ./files:/config/workspace
+      - ./src:/config/workspace/src
+      - ./data:/config/workspace/data
+      - ./scripts:/config/workspace/scripts
+      - ./build:/config/workspace/build
+      - ./CMakeLists.txt:/config/workspace/CMakeLists.txt
     ports:
       - 8443:8443
     restart: unless-stopped
