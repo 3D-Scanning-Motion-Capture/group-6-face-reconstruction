@@ -5,18 +5,18 @@ project(face-reconstruction)
 # Options
 set(CMAKE_CXX_STANDARD 14)
 set(LIBRARY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../Libs CACHE PATH "Path to lib folder")
-set(Eigen3_DIR ${LIBRARY_DIR}/Eigen/share/eigen3/cmake CACHE PATH "Path to installed Eigen")
-set(glog_DIR ${LIBRARY_DIR}/Glog/lib/cmake/glog CACHE PATH "Path to installed glog")
-set(Ceres_DIR ${LIBRARY_DIR}/Ceres/CMake CACHE PATH "Path to installed Ceres")
-set(OpenCV_DIR ${LIBRARY_DIR}/opencv/lib/cmake/opencv4 CACHE PATH "Path to installed OpenCV")
-set(glfw3_DIR ${LIBRARY_DIR}/glfw-3.4/install/lib/cmake/glfw3 CACHE PATH "Path to installed GLFW3")
-set(dlib_DIR ${LIBRARY_DIR}/dlib-20.0/install/lib/cmake/dlib CACHE PATH "Path to installed dlib")
-set(HDF5_DIR ${LIBRARY_DIR}/hdf5-develop/Build/share/cmake/hdf5 CACHE PATH "Path to installed HDF5")
+set(Eigen3_DIR ${LIBRARY_DIR}/eigen-3.4.0/cmake CACHE PATH "Path to installed Eigen")
+set(glog_DIR ${LIBRARY_DIR}/glog-0.6.0/build CACHE PATH "Path to installed glog")
+set(Ceres_DIR ${LIBRARY_DIR}/ceres-solver-2.2.0/Build CACHE PATH "Path to installed Ceres")
+set(OpenCV_DIR ${LIBRARY_DIR}/opencv-4.8.0/build CACHE PATH "Path to installed OpenCV")
+set(HDF5_DIR ${LIBRARY_DIR}/hdf5-1.14.3 CACHE PATH "Path to installed HDF5")
+
+# Add dlib from source
+add_subdirectory(${LIBRARY_DIR}/dlib-19.24 dlib_build)
 
 find_package(Eigen3 REQUIRED)
 find_package(glog REQUIRED)
 find_package(Ceres REQUIRED)
-find_package(dlib REQUIRED)
 find_package(HDF5 REQUIRED)
 
 add_definitions("-D_DISABLE_EXTENDED_ALIGNED_STORAGE")
@@ -25,8 +25,15 @@ add_definitions("-DDLIB_NO_GUI_SUPPORT")
 # Find OpenCV for camera and image processing
 find_package(OpenCV REQUIRED)
 
-# Find OpenGL for rendering
-find_package(glfw3 REQUIRED)
+# Configure GLFW options
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_X11 OFF CACHE BOOL "" FORCE)
+
+# Add GLFW from source
+add_subdirectory(${LIBRARY_DIR}/glfw-3.4 glfw_build)
 
 # Include directories
 include_directories(${EIGEN3_INCLUDE_DIRS})
