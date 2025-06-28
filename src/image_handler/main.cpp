@@ -10,6 +10,10 @@
 // OpenCV
 #include <opencv2/opencv.hpp>
 
+//PCL for point cloude
+#include <pcl/io/ply_io.h>
+#include <pcl/point_types.h>
+
 // dlib
 // #include <dlib/image_processing.h>
 // #include <dlib/image_io.h>
@@ -53,6 +57,20 @@ int main()
     // cv::imshow("Undistorted", undistorted);
     // cv::waitKey(0);
 
-    cv::imwrite("../output/distorted.png", distorted);
-    cv::imwrite("../output/undistorted.png", undistorted);
+
+    //generate Pointcloude and save as sample_pc.ply
+
+    pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
+
+    ih.getColoredPointCloud(cloud);
+
+    if (pcl::io::savePLYFileBinary("sample_pc.ply", *cloud) == 0) {
+        std::cout << "sample_pc.ply" << std::endl;
+    } else {
+        std::cerr << "Failed to save colored point cloud!" << std::endl;
+    }
+
+
+    //cv::imwrite("../output/distorted.png", distorted);
+    //cv::imwrite("../output/undistorted.png", undistorted);
 }

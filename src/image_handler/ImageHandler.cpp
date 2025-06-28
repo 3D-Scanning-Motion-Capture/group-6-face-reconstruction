@@ -9,6 +9,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 
+
 namespace fs = std::filesystem;
 
 // OpenCV
@@ -24,6 +25,10 @@ namespace fs = std::filesystem;
 #include <dlib/opencv/cv_image.h>
 #include <dlib/gui_widgets.h>
 
+//Point cloud
+#include <pcl/io/ply_io.h>
+#include <pcl/point_types.h>
+
 /** TODO: Does not properly load in intrinsics yet :/ */
 bool ImageHandler::loadIntrinsics(std::string path)
 {
@@ -34,7 +39,7 @@ bool ImageHandler::loadIntrinsics(std::string path)
 
     std::vector<std::string> vals;
     boost::split(vals, line, boost::is_any_of(" "));
-    std::vector<double> params;
+    std::vector<float> params;
     for(std::string s : vals)
     {
         params.push_back(std::stod(s));
@@ -49,16 +54,16 @@ bool ImageHandler::loadIntrinsics(std::string path)
         return false;
     }
 
-    double cx = params[0], cy = params[1];
-    double fx = params[2], fy = params[3];
+    float cx = params[0], cy = params[1];
+    float fx = params[2], fy = params[3];
 
-    cameraMatrix = (cv::Mat_<double>(3, 3) << 
+    cameraMatrix = (cv::Mat_<float>(3, 3) << 
                     fx, 0, cx,
                     0, fy, cy,
                     0, 0, 1);
 
     // std::vector<double> distCoeffsVec(params.begin() + 4, params.begin() + 9);
-    std::vector<double> coeffs(params.begin() + 4, params.begin() + 12);
+    std::vector<float> coeffs(params.begin() + 4, params.begin() + 12);
     distCoeffs = cv::Mat(coeffs);
 
     return true;
@@ -171,20 +176,73 @@ bool ImageHandler::setDirectory(std::string path)
     return true;
 }
 
+
 bool ImageHandler::nextFrame()
 {
-    if(currentIndex + 1 >= colorImages.size()) 
+    if (static_cast<size_t>(currentIndex + 1) >= colorImages.size())
     {
         return false;
     }
     ++currentIndex;
     currentColorImage = cv::imread(colorImages[currentIndex]);
-    currentDepthImage = cv::imread(depthImages[currentIndex]);
+    currentDepthImage = cv::imread(depthImages[currentIndex], cv::IMREAD_UNCHANGED);
     return true;
 }
 
 bool ImageHandler::undistortImage(cv::Mat src, cv::Mat& dst)
 {
     cv::undistort(src, dst, cameraMatrix, distCoeffs);
+    return true;
+}
+
+
+bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud)
+{
+    cv::Mat depthmap = getCurrentDepthFrame();
+    cv::Mat color = getCurrentColorFrame();
+
+    if (depthmap.empty() || color.empty()) {
+        std::cerr << "Failed to load depth or color map!" << std::endl;
+        return false;
+    }
+
+    if (depthmap.type() == CV_16U) {
+        depthmap.convertTo(depthmap, CV_32F, 0.001); // mm to meters
+    }
+
+    if (color.size() != depthmap.size()) {
+        std::cerr << "Color and depth map size mismatch!" << std::endl;
+        return false;
+    }
+
+    cv::Mat Kinv = cameraMatrix.inv();
+
+    for (int v = 0; v < depthmap.rows; ++v) {
+        for (int u = 0; u < depthmap.cols; ++u) {
+            float z = depthmap.at<float>(v, u);
+            if (z <= 0.0f || std::isnan(z)) continue;
+
+            cv::Mat pixelCoord = (cv::Mat_<float>(3, 1) << u, v, 1.0f);
+            cv::Mat camMat = Kinv * pixelCoord * z;
+            cv::Vec3f camCoord(camMat.at<float>(0), camMat.at<float>(1), camMat.at<float>(2));
+
+            pcl::PointXYZRGB pt;
+            pt.x = camCoord[0];
+            pt.y = camCoord[1];
+            pt.z = camCoord[2];
+
+            cv::Vec3b bgr = color.at<cv::Vec3b>(v, u);
+            pt.b = bgr[0];
+            pt.g = bgr[1];
+            pt.r = bgr[2];
+
+            cloud->points.push_back(pt);
+        }
+    }
+
+    cloud->width = static_cast<uint32_t>(cloud->points.size());
+    cloud->height = 1;
+    cloud->is_dense = false;
+
     return true;
 }

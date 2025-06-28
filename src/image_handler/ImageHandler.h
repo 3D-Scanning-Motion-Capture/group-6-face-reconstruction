@@ -5,6 +5,8 @@
 #include <vector>
 #include <filesystem>
 #include <boost/algorithm/string.hpp>
+#include <pcl/io/ply_io.h>
+#include <pcl/point_types.h>
 
 namespace fs = std::filesystem;
 
@@ -40,6 +42,7 @@ class ImageHandler
         cv::Mat getExtrinsics() { return extrinsics; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
+        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud);
 
     private:
         std::string colorDirectory, depthDirectory;

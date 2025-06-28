@@ -14,11 +14,15 @@ FetchContent_Declare(dlib
     GIT_REPOSITORY https://github.com/davisking/dlib.git
     GIT_TAG        v19.24
 )
-FetchContent_MakeAvailable(dlib)
 
+
+set(DLIB_NO_GUI_SUPPORT OFF CACHE BOOL "Enable DLIB GUI support")
+
+FetchContent_MakeAvailable(dlib)
 
 # find_package(Eigen3 REQUIRED)
 # find_package(dlib REQUIRED)
+
 
 # add_definitions("-D_DISABLE_EXTENDED_ALIGNED_STORAGE")
 # add_definitions("-DDLIB_NO_GUI_SUPPORT")
@@ -26,10 +30,18 @@ FetchContent_MakeAvailable(dlib)
 # Find OpenCV for camera and image processing
 find_package(OpenCV REQUIRED)
 
+# Find PCL
+find_package(PCL REQUIRED)
+
 # Include directories
 include_directories(${EIGEN3_INCLUDE_DIRS})
 include_directories(${OpenCV_INCLUDE_DIRS})
 include_directories(${HDF5_INCLUDE_DIRS})
+include_directories(${PCL_INCLUDE_DIRS})
+
+link_directories(${PCL_LIBRARY_DIRS})
+add_definitions(${PCL_DEFINITIONS})
+
 
 # Source files
 set(SOURCES
@@ -50,7 +62,9 @@ target_link_libraries(${PROJECT_NAME}
     #   Eigen3::Eigen
       ${OpenCV_LIBS}
       dlib::dlib
+      ${PCL_LIBRARIES}
 )
+
 
 
 # Set compiler flags
