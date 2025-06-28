@@ -2,3 +2,5 @@ build/**
 data/**
 
 .vscode/
+
+src/image_handler/build/**
