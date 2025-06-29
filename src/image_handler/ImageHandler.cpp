@@ -9,25 +9,15 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 
-
-namespace fs = std::filesystem;
-
 // OpenCV
 #include <opencv2/opencv.hpp>
-
-// dlib
-#include <dlib/image_processing.h>
-#include <dlib/image_io.h>
-#include <dlib/image_processing/frontal_face_detector.h>
-#include <dlib/image_processing/render_face_detections.h>
-
-#include <dlib/image_io.h>
-#include <dlib/opencv/cv_image.h>
-#include <dlib/gui_widgets.h>
 
 //Point cloud
 #include <pcl/io/ply_io.h>
 #include <pcl/point_types.h>
+
+namespace fs = std::filesystem;
+
 
 /** TODO: Does not properly load in intrinsics yet :/ */
 bool ImageHandler::loadIntrinsics(std::string path)
@@ -62,14 +52,13 @@ bool ImageHandler::loadIntrinsics(std::string path)
                     0, fy, cy,
                     0, 0, 1);
 
-    // std::vector<double> distCoeffsVec(params.begin() + 4, params.begin() + 9);
     std::vector<float> coeffs(params.begin() + 4, params.begin() + 12);
     distCoeffs = cv::Mat(coeffs);
 
     return true;
 }
 
-bool getImageList(std::string path, std::vector<std::string>& imagePaths)
+bool ImageHandler::getImageList(std::string path, std::vector<std::string>& imagePaths)
 {
 
     // Validate folder
@@ -217,6 +206,8 @@ bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& 
 
     cv::Mat Kinv = cameraMatrix.inv();
 
+    // Iterate through each pxel individually 
+    /** TODO: Optionally change to some sort of matrix multiplication for acceleration later */
     for (int v = 0; v < depthmap.rows; ++v) {
         for (int u = 0; u < depthmap.cols; ++u) {
             float z = depthmap.at<float>(v, u);

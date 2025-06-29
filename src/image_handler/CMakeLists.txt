@@ -20,7 +20,7 @@ set(DLIB_NO_GUI_SUPPORT OFF CACHE BOOL "Enable DLIB GUI support")
 
 FetchContent_MakeAvailable(dlib)
 
-# find_package(Eigen3 REQUIRED)
+find_package(Eigen3 REQUIRED)
 # find_package(dlib REQUIRED)
 
 

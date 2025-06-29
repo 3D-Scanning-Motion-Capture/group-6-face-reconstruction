@@ -4,3 +4,4 @@ data/**
 .vscode/
 
 src/image_handler/build/**
+src/Libs/**
