@@ -98,9 +98,9 @@ int main(int argc, char* argv[]) {
             cv::circle(display_image, pt, 3, cv::Scalar(0, 255, 0), -1);
         }
         
-        cv::imshow("Target Image with Landmarks", display_image);
-        cv::waitKey(0);
-        cv::destroyAllWindows();
+        // cv::imshow("Target Image with Landmarks", display_image);
+        // cv::waitKey(0);
+        // cv::destroyAllWindows();
         
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << std::endl;
