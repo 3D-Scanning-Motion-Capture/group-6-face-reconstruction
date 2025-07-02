@@ -1,6 +1,6 @@
-build/**
-data/**
-
 .vscode/
 
-src/image_handler/build/**
+build/**
+data/**
+src/Libs/**
+src/**/build/**

@@ -1,0 +1,143 @@
+#!/bin/bash
+
+# Robust build script that handles partial builds properly
+set -e
+
+LIBS_DIR="Libs"
+mkdir -p "$LIBS_DIR"
+cd "$LIBS_DIR"
+
+echo "Building libraries in $(pwd)"
+echo "Available CPU cores: $(nproc)"
+echo "Available memory: $(free -h | grep Mem | awk '{print $2}')"
+
+# Function to check if library is fully built
+check_and_skip() {
+    if [ -d "$1" ] && [ "$(ls -A $1)" ]; then
+        echo "Directory $1 already exists and is not empty. Skipping..."
+        return 0
+    else
+        return 1
+    fi
+}
+
+# Function to clean partial builds before starting
+clean_before_build() {
+    local lib_name=$1
+    local src_patterns=("${@:2}")
+    
+    echo "Cleaning any partial builds for $lib_name..."
+    for pattern in "${src_patterns[@]}"; do
+        rm -rf $pattern
+    done
+}
+
+# Adjust parallel jobs based on memory
+get_job_count() {
+    available_mem=$(free -m | grep Mem | awk '{print $2}')
+    job_count=$((available_mem / 2048))
+    [ $job_count -lt 1 ] && job_count=1
+    [ $job_count -gt 4 ] && job_count=4
+    echo $job_count
+}
+
+JOBS=$(get_job_count)
+echo "Using $JOBS parallel jobs for compilation"
+echo ""
+
+# 1. Eigen3
+echo "=== Building Eigen3 ==="
+if ! check_and_skip "eigen-3.4.0"; then
+    clean_before_build "Eigen" "Eigen-src" "eigen-*.tar.gz"
+    curl -L https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz -o eigen-3.4.0.tar.gz
+    tar -xzf eigen-3.4.0.tar.gz
+    rm -rf eigen-3.4.0.tar.gz
+fi
+
+# 2. Glog
+echo "=== Building Glog ==="
+if ! check_and_skip "glog-0.6.0"; then
+    clean_before_build "Glog" "glog-src" "glog-*" "v0.6.0.tar.gz"
+    curl -L https://github.com/google/glog/archive/refs/tags/v0.6.0.tar.gz -o v0.6.0.tar.gz
+    tar -xzf v0.6.0.tar.gz
+    cd glog-0.6.0
+    mkdir build
+    cd build
+    cmake ..
+    sudo make install
+fi
+
+# 3. Ceres Solver
+echo "=== Building Ceres ==="
+if ! check_and_skip "ceres-solver-2.2.0"; then
+    curl -L https://github.com/ceres-solver/ceres-solver/archive/refs/tags/2.2.0.tar.gz -o 2.2.0.tar.gz
+    tar -xzf 2.2.0.tar.gz
+    cd ceres-solver-2.2.0
+    mkdir build
+    cd build
+    cmake ..
+    sudo make install
+fi
+
+# 4. OpenCV - with minimal modules for face reconstruction
+echo "=== Building OpenCV ==="
+if ! check_and_skip "opencv-4.8.0"; then
+    
+    echo "Downloading OpenCV..."
+    curl -L https://github.com/opencv/opencv/archive/4.8.0.tar.gz -o 4.8.0.tar.gz
+    
+    echo "Extracting OpenCV..."
+    tar -xzf 4.8.0.tar.gz
+    cd opencv-4.8.0
+    mkdir build
+    cd build
+    cmake ..
+    sudo make install
+fi
+
+# 5. GLFW3
+echo "=== Building GLFW3 ==="
+if ! check_and_skip "glfw-3.4"; then
+    curl -L https://github.com/glfw/glfw/archive/3.4.tar.gz -o 3.4.tar.gz
+    tar -xzf 3.4.tar.gz
+    cd glfw-3.4
+    mkdir build
+    cd build
+    cmake -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_X11=ON .
+    sudo make install
+fi
+
+# 6. dlib
+echo "=== Building dlib ==="
+if ! check_and_skip "dlib-29.24"; then
+    curl -L https://github.com/davisking/dlib/archive/v19.24.tar.gz -o v19.24.tar.gz
+    tar -xzf v19.24.tar.gz
+    mkdir -p dlib-19.24/build
+    cd dlib-19.24/build
+    cmake ..
+    sudo make install
+fi
+
+# 7. HDF5
+echo "=== Building HDF5 ==="
+if ! check_and_skip "hdf5-1.14.3"; then
+    curl -L -o hdf5-1.14.3.tar.gz "https://support.hdfgroup.org/ftp/HDF5/releases/hdf5-1.14/hdf5-1.14.3/src/hdf5-1.14.3.tar.gz"
+    tar -xzf hdf5-1.14.3.tar.gz
+    cd hdf5-1.14.3
+    mkdir build
+    cd build 
+    cmake ..
+    sudo make install
+fi
+
+
+echo ""
+echo "=== All libraries built successfully! ==="
+echo "Libraries installed in: $(pwd)"
+echo ""
+echo "Summary:"
+ls -la | grep -E "^d" | grep -v "\.$"
+cd ../..
+ls -l
+echo "Removing unwanted .gz files"
+rm -rf *.gz
