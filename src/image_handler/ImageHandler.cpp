@@ -190,6 +190,20 @@ bool ImageHandler::nextFrame()
 }
 
 
+cv::Vec3f ImageHandler::projectToCameraSpace(int u, int v, float z)
+{
+    if (z <= 0.0f || std::isnan(z)) {
+        return cv::Vec3f(std::numeric_limits<float>::quiet_NaN(),
+                         std::numeric_limits<float>::quiet_NaN(),
+                         std::numeric_limits<float>::quiet_NaN());
+    }
+
+    static cv::Mat Kinv = cameraMatrix.inv(); // Cached for performance
+    cv::Mat pixelCoord = (cv::Mat_<float>(3, 1) << u, v, 1.0f);
+    cv::Mat camMat = Kinv * pixelCoord * z;
+    return cv::Vec3f(camMat.at<float>(0), camMat.at<float>(1), camMat.at<float>(2));
+}
+
 
 bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth)
 {
@@ -210,19 +224,13 @@ bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& 
         return false;
     }
 
-    cv::Mat Kinv = cameraMatrix.inv();
-
     for (int v = 0; v < depthmap.rows; ++v) {
         for (int u = 0; u < depthmap.cols; ++u) {
             float z = depthmap.at<float>(v, u);
+            if (z > maxDepth) continue;
 
-            // Skip invalid depth or background if clipping is enabled
-            if (z <= 0.0f || std::isnan(z) || (z > maxDepth))
-                continue;
-
-            cv::Mat pixelCoord = (cv::Mat_<float>(3, 1) << u, v, 1.0f);
-            cv::Mat camMat = Kinv * pixelCoord * z;
-            cv::Vec3f camCoord(camMat.at<float>(0), camMat.at<float>(1), camMat.at<float>(2));
+            cv::Vec3f camCoord = projectToCameraSpace(u, v, z);
+            if (std::isnan(camCoord[0])) continue; // skip invalid projection
 
             pcl::PointXYZRGB pt;
             pt.x = camCoord[0];

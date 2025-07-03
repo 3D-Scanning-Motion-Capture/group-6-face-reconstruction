@@ -42,6 +42,7 @@ class ImageHandler
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
         bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
+        cv::Vec3f projectToCameraSpace(int u, int v, float z);
 
     private:
         std::string colorDirectory, depthDirectory;
