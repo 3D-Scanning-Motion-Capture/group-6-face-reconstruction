@@ -1,7 +1,6 @@
-build/**
-data/**
-
 .vscode/
 
+build/**
+data/**
 src/Libs/**
 src/**/build/**
