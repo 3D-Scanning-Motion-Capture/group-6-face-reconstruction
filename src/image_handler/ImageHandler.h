@@ -30,7 +30,6 @@ class ImageHandler
         bool nextFrame();
         bool loadIntrinsics(std::string path);
         bool loadExtrinsics(std::string path);
-        bool undistortImage(cv::Mat src, cv::Mat& dst);
         
         bool setDirectory(std::string);
         void setColorDirectory(std::string path) { colorDirectory = path; }
@@ -42,7 +41,7 @@ class ImageHandler
         cv::Mat getExtrinsics() { return extrinsics; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
-        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud);
+        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
 
     private:
         std::string colorDirectory, depthDirectory;

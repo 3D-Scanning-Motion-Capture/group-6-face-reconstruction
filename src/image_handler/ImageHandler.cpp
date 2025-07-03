@@ -189,14 +189,9 @@ bool ImageHandler::nextFrame()
     return true;
 }
 
-bool ImageHandler::undistortImage(cv::Mat src, cv::Mat& dst)
-{
-    cv::undistort(src, dst, cameraMatrix, distCoeffs);
-    return true;
-}
 
 
-bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud)
+bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth)
 {
     cv::Mat depthmap = getCurrentDepthFrame();
     cv::Mat color = getCurrentColorFrame();
@@ -220,7 +215,10 @@ bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& 
     for (int v = 0; v < depthmap.rows; ++v) {
         for (int u = 0; u < depthmap.cols; ++u) {
             float z = depthmap.at<float>(v, u);
-            if (z <= 0.0f || std::isnan(z)) continue;
+
+            // Skip invalid depth or background if clipping is enabled
+            if (z <= 0.0f || std::isnan(z) || (z > maxDepth))
+                continue;
 
             cv::Mat pixelCoord = (cv::Mat_<float>(3, 1) << u, v, 1.0f);
             cv::Mat camMat = Kinv * pixelCoord * z;
