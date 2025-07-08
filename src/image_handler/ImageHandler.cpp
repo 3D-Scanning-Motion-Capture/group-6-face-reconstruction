@@ -57,7 +57,7 @@ bool ImageHandler::loadIntrinsics(std::string path)
     float cx = params[0], cy = params[1];
     float fx = params[2], fy = params[3];
 
-    cameraMatrix = (cv::Mat_<float>(3, 3) << 
+    cameraMatrix = (cv::Mat_<float>(3, 3) <<
                     fx, 0, cx,
                     0, fy, cy,
                     0, 0, 1);
@@ -90,7 +90,7 @@ bool getImageList(std::string path, std::vector<std::string>& imagePaths)
             images.push_back(entry.path().string());
         }
     }
-    
+
     if (images.empty())
     {
         std::cerr << "No image frames found in the specified directory." << std::endl;
@@ -105,7 +105,7 @@ bool getImageList(std::string path, std::vector<std::string>& imagePaths)
 }
 
 
-bool ImageHandler::setDirectory(std::string path) 
+bool ImageHandler::setDirectory(std::string path)
 {
     std::string colorPath = path + "/color";
     std::string depthPath = path + "/depth";
@@ -116,7 +116,7 @@ bool ImageHandler::setDirectory(std::string path)
         std::cerr << "Error: " << colorPath << " is not a valid directory." << std::endl;
         return false;
     }
-    
+
     if (!fs::is_directory(depthPath))
     {
         std::cerr << "Error: " << depthPath << " is not a valid directory." << std::endl;
@@ -149,7 +149,7 @@ bool ImageHandler::setDirectory(std::string path)
             }
         }
     }
-    
+
     // sort images lexicographically
     std::sort(colImgs.begin(), colImgs.end());
     std::sort(depthImgs.begin(), depthImgs.end());
@@ -167,7 +167,7 @@ bool ImageHandler::setDirectory(std::string path)
     depthImages = depthImgs;
 
     std::cout << colorImages.size() << std::endl;
-    
+
     currentColorImage = cv::imread(colorImages[0]);
     currentDepthImage = cv::imread(depthImages[0]);
 
@@ -189,14 +189,23 @@ bool ImageHandler::nextFrame()
     return true;
 }
 
-bool ImageHandler::undistortImage(cv::Mat src, cv::Mat& dst)
+
+cv::Vec3f ImageHandler::projectToCameraSpace(int u, int v, float z)
 {
-    cv::undistort(src, dst, cameraMatrix, distCoeffs);
-    return true;
+    if (z <= 0.0f || std::isnan(z)) {
+        return cv::Vec3f(std::numeric_limits<float>::quiet_NaN(),
+                         std::numeric_limits<float>::quiet_NaN(),
+                         std::numeric_limits<float>::quiet_NaN());
+    }
+
+    static cv::Mat Kinv = cameraMatrix.inv(); // Cached for performance
+    cv::Mat pixelCoord = (cv::Mat_<float>(3, 1) << u, v, 1.0f);
+    cv::Mat camMat = Kinv * pixelCoord * z;
+    return cv::Vec3f(camMat.at<float>(0), camMat.at<float>(1), camMat.at<float>(2));
 }
 
 
-bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud)
+bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth)
 {
     cv::Mat depthmap = getCurrentDepthFrame();
     cv::Mat color = getCurrentColorFrame();
@@ -215,16 +224,13 @@ bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& 
         return false;
     }
 
-    cv::Mat Kinv = cameraMatrix.inv();
-
     for (int v = 0; v < depthmap.rows; ++v) {
         for (int u = 0; u < depthmap.cols; ++u) {
             float z = depthmap.at<float>(v, u);
-            if (z <= 0.0f || std::isnan(z)) continue;
+            if (z > maxDepth) continue;
 
-            cv::Mat pixelCoord = (cv::Mat_<float>(3, 1) << u, v, 1.0f);
-            cv::Mat camMat = Kinv * pixelCoord * z;
-            cv::Vec3f camCoord(camMat.at<float>(0), camMat.at<float>(1), camMat.at<float>(2));
+            cv::Vec3f camCoord = projectToCameraSpace(u, v, z);
+            if (std::isnan(camCoord[0])) continue; // skip invalid projection
 
             pcl::PointXYZRGB pt;
             pt.x = camCoord[0];

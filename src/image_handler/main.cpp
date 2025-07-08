@@ -32,7 +32,7 @@ int main()
 {
     ImageHandler ih;
     std::string rootDir = "../../../";
-    ih.setDirectory(rootDir + "data/aria_talebizadeh_eyeblink");
+    ih.setDirectory(rootDir + "data/aria_talebizadeh_smile");
 
     // while(ih.nextFrame())
     // {
@@ -40,7 +40,7 @@ int main()
     //     cv::waitKey(1);
     // }
 
-    if (ih.loadIntrinsics(rootDir + "data/aria_talebizadeh_eyeblink/camera/c00_color_intrinsic.txt"))
+    if (ih.loadIntrinsics(rootDir + "data/aria_talebizadeh_smile/camera/c00_color_intrinsic.txt"))
     {
         std::cout << "Loaded camera intrinsics:" << std::endl;
         std::cout << "camera matrix:\n"
@@ -48,15 +48,6 @@ int main()
         std::cout << ih.getDistCoeffs().size() << " distortion coefficients:\n"
         << ih.getDistCoeffs() << std::endl;
     }
-
-    cv::Mat distorted = ih.getCurrentColorFrame();
-    cv::Mat undistorted;
-    ih.undistortImage(distorted, undistorted);
-
-    // cv::imshow("Distorted", distorted);
-    // cv::imshow("Undistorted", undistorted);
-    // cv::waitKey(0);
-
 
     //generate Pointcloude and save as sample_pc.ply
 

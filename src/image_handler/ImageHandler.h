@@ -23,34 +23,34 @@ namespace fs = std::filesystem;
 // #include <dlib/opencv/cv_image.h>
 // #include <dlib/gui_widgets.h>
 
-class ImageHandler 
+class ImageHandler
 {
-    public:
+public:
 
-        bool nextFrame();
-        bool loadIntrinsics(std::string path);
-        bool loadExtrinsics(std::string path);
-        bool undistortImage(cv::Mat src, cv::Mat& dst);
-        
-        bool setDirectory(std::string);
-        void setColorDirectory(std::string path) { colorDirectory = path; }
-        void setDepthDirectory(std::string path) { depthDirectory = path; }
-        std::string getColorDirectory() { return colorDirectory; }
-        std::string getDepthDirectory() { return depthDirectory; }
-        cv::Mat getCameraMatrix() { return cameraMatrix; }
-        cv::Mat getDistCoeffs() { return distCoeffs; }
-        cv::Mat getExtrinsics() { return extrinsics; }
-        cv::Mat getCurrentColorFrame() { return currentColorImage; }
-        cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
-        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud);
+    bool nextFrame();
+    bool loadIntrinsics(std::string path);
+    bool loadExtrinsics(std::string path);
 
-    private:
-        std::string colorDirectory, depthDirectory;
-        cv::Mat cameraMatrix, distCoeffs, extrinsics;
-        cv::Mat currentColorImage, currentDepthImage;
-        std::vector<std::string> colorImages, depthImages;
+    bool setDirectory(std::string);
+    void setColorDirectory(std::string path) { colorDirectory = path; }
+    void setDepthDirectory(std::string path) { depthDirectory = path; }
+    std::string getColorDirectory() { return colorDirectory; }
+    std::string getDepthDirectory() { return depthDirectory; }
+    cv::Mat getCameraMatrix() { return cameraMatrix; }
+    cv::Mat getDistCoeffs() { return distCoeffs; }
+    cv::Mat getExtrinsics() { return extrinsics; }
+    cv::Mat getCurrentColorFrame() { return currentColorImage; }
+    cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
+    bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
+    cv::Vec3f projectToCameraSpace(int u, int v, float z);
 
-        bool validState = true;
-        int currentIndex = -1;
+private:
+    std::string colorDirectory, depthDirectory;
+    cv::Mat cameraMatrix, distCoeffs, extrinsics;
+    cv::Mat currentColorImage, currentDepthImage;
+    std::vector<std::string> colorImages, depthImages;
+
+    bool validState = true;
+    int currentIndex = -1;
 
 };
