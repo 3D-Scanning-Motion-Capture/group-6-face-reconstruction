@@ -17,17 +17,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "eos/core/Image.hpp"
-#include "eos/core/image/opencv_interop.hpp"
-#include "eos/core/Landmark.hpp"
-#include "eos/core/LandmarkMapper.hpp"
-#include "eos/core/read_pts_landmarks.hpp"
-#include "eos/core/write_obj.hpp"
-#include "eos/fitting/RenderingParameters.hpp"
-#include "eos/fitting/linear_shape_fitting.hpp"
-#include "eos/fitting/orthographic_camera_estimation_linear.hpp"
-#include "eos/morphablemodel/MorphableModel.hpp"
-#include "eos/render/texture_extraction.hpp"
+#include "core/Image.hpp"
+#include "core/image/opencv_interop.hpp"
+#include "core/Landmark.hpp"
+#include "core/LandmarkMapper.hpp"
+#include "core/read_pts_landmarks.hpp"
+#include "core/write_obj.hpp"
+#include "fitting/RenderingParameters.hpp"
+#include "fitting/linear_shape_fitting.hpp"
+#include "fitting/orthographic_camera_estimation_linear.hpp"
+#include "morphablemodel/MorphableModel.hpp"
+#include "render/texture_extraction.hpp"
 
 #include "Eigen/Core"
 
