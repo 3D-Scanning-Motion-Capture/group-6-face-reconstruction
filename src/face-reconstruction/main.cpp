@@ -4,6 +4,7 @@
 #include "camera_model.h"
 #include "energy_functions.h"
 #include "optimization.h"
+#include "procrustes.h"
 
 int main(int argc, char* argv[]) {
     std::cout << "3D Face Reconstruction using Basel Face Model" << std::endl;
@@ -46,6 +47,7 @@ int main(int argc, char* argv[]) {
         
         // Add some dummy landmarks for demonstration
         for (int i = 0; i < 10; ++i) {
+            
             landmarks_2d.push_back(cv::Point2f(
                 target_image.cols * 0.3 + (i % 3) * 50,
                 target_image.rows * 0.4 + (i / 3) * 30
@@ -53,6 +55,10 @@ int main(int argc, char* argv[]) {
             landmark_indices.push_back(i * 1000); // Dummy indices
         }
         
+        // Procrustes alignment
+        Procrustes procrustes;
+
+
         std::cout << "5. Setting up energy functions..." << std::endl;
         EnergyFunctions energy_func(face_model, target_image);
         

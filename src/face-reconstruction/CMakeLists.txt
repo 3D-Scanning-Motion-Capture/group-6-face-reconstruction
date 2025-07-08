@@ -47,6 +47,7 @@ set(SOURCES
     camera_model.cpp
     energy_functions.cpp
     optimization.cpp
+    procrustes.cpp
 )
 
 # Header files
@@ -55,6 +56,8 @@ set(HEADERS
     camera_model.h
     energy_functions.h
     optimization.h
+    procrustes.h
+    Eigen.h
 )
 
 # Create executable
