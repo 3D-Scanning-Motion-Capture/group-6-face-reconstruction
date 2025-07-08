@@ -5,6 +5,7 @@
 #include "energy_functions.h"
 #include "optimization.h"
 #include "procrustes.h"
+#include "Eigen.h"
 
 int main(int argc, char* argv[]) {
     std::cout << "3D Face Reconstruction using Basel Face Model" << std::endl;
@@ -55,9 +56,12 @@ int main(int argc, char* argv[]) {
             landmark_indices.push_back(i * 1000); // Dummy indices
         }
         
-        // Procrustes alignment
-        Procrustes procrustes;
-
+        // Rigid alignment
+        std::vector<Vector3f> modelLandmarks;       // We want to find the transform to align the face model to the landmarks of our input data
+        std::vector<Vector3f> dataLandmarks;        // -> modelLandmarks = sourcePoints, dataLandmarks = targetLandmarks
+        // Eigen::Affine3f modelToDataTransform = Procrustes::getTransformation(modelLandmarks, dataLandmarks);
+        // Procrustes::transformPoints()            // TODO: transform whole face model, not just landmarks
+        // backproject onto image (?)
 
         std::cout << "5. Setting up energy functions..." << std::endl;
         EnergyFunctions energy_func(face_model, target_image);
