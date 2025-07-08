@@ -28,6 +28,7 @@
 #include "fitting/orthographic_camera_estimation_linear.hpp"
 #include "morphablemodel/MorphableModel.hpp"
 #include "render/texture_extraction.hpp"
+#include "npy_landmark_loader.hpp"
 
 #include "Eigen/Core"
 
@@ -40,6 +41,7 @@
 
 #include <iostream>
 #include <vector>
+#include <algorithm>
 
 using namespace eos;
 namespace po = boost::program_options;
@@ -77,10 +79,10 @@ int main(int argc, char* argv[])
             ("image,i", po::value<string>(&imagefile)->required()->default_value("data/image_0010.png"),
                 "an input image")
             ("landmarks,l", po::value<string>(&landmarksfile)->required()->default_value("data/image_0010.pts"),
-                "2D landmarks for the image, in ibug .pts format")
+                "2D landmarks for the image, in ibug .pts format or PIPnet .npy format")
             ("mapping,p", po::value<string>(&mappingsfile)->required()->default_value("../share/ibug_to_sfm.txt"),
                 "landmark identifier to model vertex number mapping")
-            ("output,o", po::value<string>(&outputbasename)->required()->default_value("out"),
+            ("output,o", po::value<string>(&outputbasename)->required()->default_value("fitted_face_mesh"),
                 "basename for the output rendering and obj files");
         // clang-format on
         po::variables_map vm;
@@ -104,7 +106,19 @@ int main(int argc, char* argv[])
     LandmarkCollection<Eigen::Vector2f> landmarks;
     try
     {
-        landmarks = core::read_pts_landmarks(landmarksfile);
+        // Detect file type by extension and load accordingly
+        string extension = fs::path(landmarksfile).extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
+        
+        if (extension == ".npy") {
+            cout << "Loading PIPnet landmarks from NPY file..." << endl;
+            landmarks = core::load_npy_landmarks(landmarksfile);
+            cout << "Loaded " << landmarks.size() << " PIPnet landmarks." << endl;
+        } else {
+            cout << "Loading landmarks from PTS file..." << endl;
+            landmarks = core::read_pts_landmarks(landmarksfile);
+            cout << "Loaded " << landmarks.size() << " landmarks." << endl;
+        }
     } catch (const std::runtime_error& e)
     {
         cout << "Error reading the landmarks: " << e.what() << endl;
