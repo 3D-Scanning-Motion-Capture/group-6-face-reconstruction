@@ -22,8 +22,9 @@ find_package(HDF5 REQUIRED)
 add_definitions("-D_DISABLE_EXTENDED_ALIGNED_STORAGE")
 add_definitions("-DDLIB_NO_GUI_SUPPORT")
 
-# Find OpenCV for camera and image processing
+# For image and pointcloud processing
 find_package(OpenCV REQUIRED)
+find_package(PCL REQUIRED) # if this fails, install pcl with "sudo apt install libpcl-dev"
 
 # Configure GLFW options
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
@@ -39,6 +40,13 @@ add_subdirectory(${LIBRARY_DIR}/glfw-3.4 glfw_build)
 include_directories(${EIGEN3_INCLUDE_DIRS})
 include_directories(${OpenCV_INCLUDE_DIRS})
 include_directories(${HDF5_INCLUDE_DIRS})
+include_directories(${PCL_INCLUDE_DIRS})
+
+# link_directories(${PCL_LIBRARY_DIRS})
+# add_definitions(${PCL_DEFINITIONS})
+
+# set(DLIB_NO_GUI_SUPPORT OFF CACHE BOOL "Enable DLIB GUI support")
+
 
 # Source files
 set(SOURCES
@@ -47,6 +55,7 @@ set(SOURCES
     camera_model.cpp
     energy_functions.cpp
     optimization.cpp
+    ../image_handler/ImageHandler.cpp
     procrustes.cpp
 )
 
@@ -56,6 +65,7 @@ set(HEADERS
     camera_model.h
     energy_functions.h
     optimization.h
+    ../image_handler/ImageHandler.h
     procrustes.h
     Eigen.h
 )

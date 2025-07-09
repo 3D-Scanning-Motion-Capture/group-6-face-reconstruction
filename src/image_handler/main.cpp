@@ -39,40 +39,30 @@ int main()
 {
     ImageHandler ih;
     std::string rootDir = "../../../";
-    ih.setDirectory(rootDir + "data/aria_talebizadeh_eyeblink");
-
-    // while(ih.nextFrame())
-    // {
-    //     cv::imshow("img", ih.getCurrentColorFrame());
-    //     cv::waitKey(1);
-    // }
+    std::string dataDir = rootDir + "data/aria_talebizadeh_eyeblink";
+    if(ih.setDirectory(dataDir))
+    {
+        std::cout << "Loaded dataset at " << dataDir << std::endl;
+        std::cout << "Found " << ih.getColorPaths().size() << "color images." << std::endl;
+        std::cout << "Found " << ih.getDepthPaths().size() << "depth images." << std::endl;
+    }
 
     if (ih.loadIntrinsics(rootDir + "data/aria_talebizadeh_eyeblink/camera/c00_color_intrinsic.txt"))
     {
         std::cout << "Loaded camera intrinsics:" << std::endl;
         std::cout << "camera matrix:\n"
                   << ih.getCameraMatrix() << std::endl;
-        std::cout << ih.getDistCoeffs().size() << " distortion coefficients:\n"
-                  << ih.getDistCoeffs() << std::endl;
     }
 
     cv::Mat distorted = ih.getCurrentColorFrame();
-    cv::Mat undistorted;
-    ih.undistortImage(distorted, undistorted);
-
-    // cv::imshow("Distorted", distorted);
-    // cv::imshow("Undistorted", undistorted);
-    // cv::waitKey(0);
 
     // generate Pointcloude and save as sample_pc.ply
-
     pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
-
     ih.getColoredPointCloud(cloud);
 
     if (pcl::io::savePLYFileBinary("sample_pc.ply", *cloud) == 0)
     {
-        std::cout << "sample_pc.ply" << std::endl;
+        std::cout << "Saved colored pointcloud to 'sample_pc.ply'" << std::endl;
     }
     else
     {

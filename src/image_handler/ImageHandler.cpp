@@ -19,7 +19,13 @@
 namespace fs = std::filesystem;
 
 
-/** TODO: Does not properly load in intrinsics yet :/ */
+void ImageHandler::resetDirectory()
+{
+    currentIndex = -1;
+    currentColorImage = cv::Mat();
+    currentDepthImage = cv::Mat();
+}
+
 bool ImageHandler::loadIntrinsics(std::string path)
 {
     // Load parameters from file
@@ -35,25 +41,21 @@ bool ImageHandler::loadIntrinsics(std::string path)
         params.push_back(std::stod(s));
     }
 
-
-    std::cout << "Number of params in intrinsics file: " << params.size() << std::endl;
-
     if (params.size() < 4)
     {
         std::cerr << "Invalid parameters in file.\n";
         return false;
     }
 
-    float cx = params[0], cy = params[1];
-    float fx = params[2], fy = params[3];
+    cx = params[0];
+    cy = params[1];
+    fx = params[2];
+    fy = params[3];
 
     cameraMatrix = (cv::Mat_<float>(3, 3) << 
                     fx, 0, cx,
                     0, fy, cy,
                     0, 0, 1);
-
-    std::vector<float> coeffs(params.begin() + 4, params.begin() + 12);
-    distCoeffs = cv::Mat(coeffs);
 
     return true;
 }
@@ -155,8 +157,6 @@ bool ImageHandler::setDirectory(std::string path)
     colorImages = colImgs;
     depthImages = depthImgs;
 
-    std::cout << colorImages.size() << std::endl;
-    
     currentColorImage = cv::imread(colorImages[0]);
     currentDepthImage = cv::imread(depthImages[0]);
 
@@ -177,13 +177,6 @@ bool ImageHandler::nextFrame()
     currentDepthImage = cv::imread(depthImages[currentIndex], cv::IMREAD_UNCHANGED);
     return true;
 }
-
-bool ImageHandler::undistortImage(cv::Mat src, cv::Mat& dst)
-{
-    cv::undistort(src, dst, cameraMatrix, distCoeffs);
-    return true;
-}
-
 
 bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud)
 {
