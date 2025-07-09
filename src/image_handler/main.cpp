@@ -6,13 +6,13 @@
 #include <filesystem>
 #include <boost/algorithm/string.hpp>
 
-
 // OpenCV
 #include <opencv2/opencv.hpp>
 
-//PCL for point cloude
+// PCL for point cloude
 #include <pcl/io/ply_io.h>
 #include <pcl/point_types.h>
+#include <pcl/visualization/cloud_viewer.h>
 
 // dlib
 // #include <dlib/image_processing.h>
@@ -26,8 +26,15 @@
 // face_recon
 #include "ImageHandler.h"
 
-
 namespace fs = std::filesystem;
+
+void viewPointcloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud)
+{
+    pcl::visualization::CloudViewer viewer("Simple Cloud Viewer");
+    viewer.showCloud(cloud);
+    while (!viewer.wasStopped()) {}
+}
+
 int main()
 {
     ImageHandler ih;
@@ -38,13 +45,12 @@ int main()
     {
         std::cout << "Loaded camera intrinsics:" << std::endl;
         std::cout << "camera matrix:\n"
-        << ih.getCameraMatrix() << std::endl;
-        std::cout << ih.getDistCoeffs().size() << " distortion coefficients:\n"
-        << ih.getDistCoeffs() << std::endl;
+                  << ih.getCameraMatrix() << std::endl;
     }
     
     //generate Pointcloude and save as sample_pc.ply
 
+    // generate Pointcloude and save as sample_pc.ply
     pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
     ih.getColoredPointCloud(cloud);
 

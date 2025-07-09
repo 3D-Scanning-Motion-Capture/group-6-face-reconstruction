@@ -5,6 +5,8 @@
 #include <iostream>
 #include <fstream>
 
+#include <opencv2/opencv.hpp>
+
 using namespace dlib;
 using namespace std;
 
@@ -24,7 +26,7 @@ int main(int argc, char** argv)
         frontal_face_detector detector = get_frontal_face_detector();
         // Shape predictor to get face landmarks
         shape_predictor sp;
-        deserialize("data/shape_predictor_68_face_landmarks.dat") >> sp;
+        deserialize("../../../data/shape_predictor_68_face_landmarks.dat") >> sp;
 
         // Loop over all the images provided on the command line.
         for (int i = 1; i < argc; ++i)
@@ -54,8 +56,19 @@ int main(int argc, char** argv)
                     cout << "  Landmark " << k << ": (" << shape.part(k).x() << ", " << shape.part(k).y() << ")" << endl;
                 }
                 
+            // Draw face rectangle
+            dlib::draw_rectangle(img, dets[j], dlib::rgb_pixel(255, 0, 0));
+
+            // Draw landmarks
+            for (unsigned int i = 0; i < shape.num_parts(); ++i)
+            {
+                dlib::draw_solid_circle(img, shape.part(i), 2, dlib::rgb_pixel(0, 255, 0));
+            }
+
                 shapes.push_back(shape);
             }
+            
+            save_png(img, "landmarks.png");
 
             // Extract and save face chips
             dlib::array<array2d<rgb_pixel> > face_chips;

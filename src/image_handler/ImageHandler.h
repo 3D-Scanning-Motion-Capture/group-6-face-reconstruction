@@ -13,19 +13,11 @@ namespace fs = std::filesystem;
 // OpenCV
 #include <opencv2/opencv.hpp>
 
-// dlib
-// #include <dlib/image_processing.h>
-// #include <dlib/image_io.h>
-// #include <dlib/image_processing/frontal_face_detector.h>
-// #include <dlib/image_processing/render_face_detections.h>
-
-// #include <dlib/image_io.h>
-// #include <dlib/opencv/cv_image.h>
-// #include <dlib/gui_widgets.h>
-
 class ImageHandler 
 {
     public:
+
+        static bool getImageList(std::string path, std::vector<std::string>& imagePaths);
 
         bool nextFrame();
         bool loadIntrinsics(std::string path);
@@ -38,8 +30,6 @@ class ImageHandler
         std::string getColorDirectory() { return colorDirectory; }
         std::string getDepthDirectory() { return depthDirectory; }
         cv::Mat getCameraMatrix() { return cameraMatrix; }
-        cv::Mat getDistCoeffs() { return distCoeffs; }
-        cv::Mat getExtrinsics() { return extrinsics; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
         std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
