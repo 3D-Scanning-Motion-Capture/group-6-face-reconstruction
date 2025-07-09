@@ -72,3 +72,21 @@
 [12:02:07] ComputeTargetPlatform: linux-x64
 [12:02:08] [172.18.0.1][c1c71774][ExtensionHostConnection] New connection established.
 [12:02:09] [172.18.0.1][c1c71774][ExtensionHostConnection] <685> Launched Extension Host Process.
+[2025-07-09T14:57:21.970Z] info  code-server 4.101.2 aff005e19626ac6802223713fa569e743c125725
+[2025-07-09T14:57:21.977Z] info  Using user-data-dir /config/data
+[2025-07-09T14:57:22.025Z] info  Using config file /config/.config/code-server/config.yaml
+[2025-07-09T14:57:22.026Z] info  HTTP server listening on http://0.0.0.0:8443/
+[2025-07-09T14:57:22.026Z] info    - Authentication is enabled
+[2025-07-09T14:57:22.026Z] info      - Using password from $PASSWORD
+[2025-07-09T14:57:22.026Z] info    - Not serving HTTPS
+[2025-07-09T14:57:22.027Z] info  Session server listening on /config/data/code-server-ipc.sock
+[14:57:25] 
+
+
+
+
+[14:57:25] Extension host agent started.
+[14:57:34] [172.18.0.1][177d76ca][ManagementConnection] New connection established.
+[14:57:35] ComputeTargetPlatform: linux-x64
+[14:57:36] [172.18.0.1][4a40332d][ExtensionHostConnection] New connection established.
+[14:57:37] [172.18.0.1][4a40332d][ExtensionHostConnection] <734> Launched Extension Host Process.

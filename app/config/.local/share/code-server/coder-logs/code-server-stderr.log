@@ -19,3 +19,8 @@ File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
 [11:55:49] [172.18.0.1][a46970e9][ManagementConnection] Unknown reconnection token (never seen).
 File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
 File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
+[2025-07-09T14:57:22.018Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+[14:57:25] [172.18.0.1][33228d1b][ManagementConnection] Unknown reconnection token (never seen).
+[14:57:25] [172.18.0.1][c1c71774][ExtensionHostConnection] Unknown reconnection token (never seen).
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js

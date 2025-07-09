@@ -37,6 +37,7 @@ class ImageHandler
         bool getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud);
         cv::Vec3f projectToCameraSpace(int u, int v, float z);
         std::vector<std::vector<int64_t>> loadNpy(std::string path);
+        std::vector<std::vector<int64_t>> extract_68_from_98_rows(const std::vector<std::vector<int64_t>>& landmarks_98_vec);
         bool saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& combinedCloud,bool includeLandmarks,int landmarkSize, const std::string& outputFilename);
         void resetDirectory();
 

@@ -69,6 +69,36 @@ bool ImageHandler::loadIntrinsics(std::string path)
     return true;
 }
 
+constexpr int NUM_LANDMARKS_68 = 68;
+
+std::vector<std::vector<int64_t>> ImageHandler::extract_68_from_98_rows(const std::vector<std::vector<int64_t>>& landmarks_98_vec) {
+    const int mapping[NUM_LANDMARKS_68] = {
+        0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18,
+        19, 20, 21, 22, 23, 24, 26, 28, 30, 32, 33, 34, 35,
+        36, 37, 42, 43, 44, 45, 46, 51, 52, 53,
+        54, 55, 56, 57, 58, 59, 60, 61, 96, 64,
+        65, 67, 68, 69, 71, 72, 73, 75, 88, 77,
+        78, 79, 80, 81, 82, 83, 84, 85, 86, 87,
+        88, 91, 92
+    };
+
+    std::vector<std::vector<int64_t>> extracted;
+
+    for (int i = 0; i < NUM_LANDMARKS_68; ++i) {
+        int idx = mapping[i];
+        if (idx >= 0 && idx < static_cast<int>(landmarks_98_vec.size())) {
+            extracted.push_back(landmarks_98_vec[idx]);
+        } else {
+            // Fallback in case of out-of-bounds index
+            extracted.push_back({-1, -1});
+        }
+    }
+
+    return extracted;
+}
+
+
+
 std::vector<std::vector<int64_t>> ImageHandler::loadNpy(std::string path) {
     cnpy::NpyArray arr = cnpy::npy_load(path);
     int64_t* data = arr.data<int64_t>();
@@ -84,7 +114,7 @@ std::vector<std::vector<int64_t>> ImageHandler::loadNpy(std::string path) {
         }
     }
 
-    return landmarks;
+    return extract_68_from_98_rows(landmarks);
 }
 
 

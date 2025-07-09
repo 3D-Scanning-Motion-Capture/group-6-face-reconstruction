@@ -30,3 +30,9 @@ make
 make && ./image_handler 
 sudo docker exec -it 3dsmc bash
 dpkg -l | grep libopencv-dev
+cd src/image_handler/build/
+cmake ..
+make
+./image_handler 
+make
+./image_handler 
