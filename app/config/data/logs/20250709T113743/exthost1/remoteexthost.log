@@ -1,0 +1,16 @@
+2025-07-09 11:38:15.014 [info] Extension host with pid 732 started
+2025-07-09 11:38:15.016 [error] Error: EEXIST: file already exists, open '/config/data/User/workspaceStorage/-4403a425/vscode.lock'
+2025-07-09 11:38:15.035 [info] Lock '/config/data/User/workspaceStorage/-4403a425/vscode.lock': Could not acquire lock, checking if the file is stale.
+2025-07-09 11:38:15.478 [info] ExtensionService#_doActivateExtension vscode.emmet, startup: false, activationEvent: 'onLanguage'
+2025-07-09 11:38:15.631 [error] Error: connect ENOENT /config/data/code-server-ipc.sock
+	at PipeConnectWrap.afterConnect [as oncomplete] (node:net:1636:16)
+2025-07-09 11:38:15.644 [info] Lock '/config/data/User/workspaceStorage/-4403a425/vscode.lock': The pid 684 appears to be gone.
+2025-07-09 11:38:15.645 [info] Lock '/config/data/User/workspaceStorage/-4403a425/vscode.lock': Deleting a stale lock.
+2025-07-09 11:38:15.716 [info] Lock '/config/data/User/workspaceStorage/-4403a425/vscode.lock': Lock acquired.
+2025-07-09 11:38:15.879 [info] ExtensionService#_doActivateExtension vscode.git-base, startup: true, activationEvent: '*', root cause: vscode.git
+2025-07-09 11:38:15.968 [info] ExtensionService#_doActivateExtension vscode.git, startup: true, activationEvent: '*'
+2025-07-09 11:38:15.974 [info] ExtensionService#_doActivateExtension vscode.github, startup: true, activationEvent: '*'
+2025-07-09 11:38:16.699 [info] Eager extensions activated
+2025-07-09 11:38:16.701 [info] ExtensionService#_doActivateExtension vscode.debug-auto-launch, startup: false, activationEvent: 'onStartupFinished'
+2025-07-09 11:38:16.704 [info] ExtensionService#_doActivateExtension vscode.merge-conflict, startup: false, activationEvent: 'onStartupFinished'
+2025-07-09 11:38:35.538 [info] ExtensionService#_doActivateExtension vscode.npm, startup: false, activationEvent: 'onTerminalQuickFixRequest:ms-vscode.npm-command'

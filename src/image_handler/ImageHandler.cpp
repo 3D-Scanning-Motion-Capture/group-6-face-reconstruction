@@ -45,21 +45,26 @@ bool ImageHandler::loadIntrinsics(std::string path)
         params.push_back(std::stod(s));
     }
 
+
+    std::cout << "Number of params in intrinsics file: " << params.size() << std::endl;
+
     if (params.size() < 4)
     {
         std::cerr << "Invalid parameters in file.\n";
         return false;
     }
 
-    cx = params[0];
-    cy = params[1];
-    fx = params[2];
-    fy = params[3];
+    float cx = params[0], cy = params[1];
+    float fx = params[2], fy = params[3];
 
     cameraMatrix = (cv::Mat_<float>(3, 3) << 
                     fx, 0, cx,
                     0, fy, cy,
                     0, 0, 1);
+
+    // std::vector<double> distCoeffsVec(params.begin() + 4, params.begin() + 9);
+    std::vector<float> coeffs(params.begin() + 4, params.begin() + 12);
+    distCoeffs = cv::Mat(coeffs);
 
     return true;
 }
@@ -81,6 +86,7 @@ std::vector<std::vector<int64_t>> ImageHandler::loadNpy(std::string path) {
 
     return landmarks;
 }
+
 
 bool getImageList(std::string path, std::vector<std::string>& imagePaths)
 {

@@ -9,18 +9,18 @@ set(CMAKE_CXX_STANDARD 17)
 # set(OpenCV_DIR ${LIBRARY_DIR}/opencv/lib/cmake/opencv4 CACHE PATH "Path to installed OpenCV")
 # set(dlib_DIR ${LIBRARY_DIR}/dlib-20.0/install/lib/cmake/dlib CACHE PATH "Path to installed dlib")
 
-# include(FetchContent)
-# FetchContent_Declare(dlib
-#     GIT_REPOSITORY https://github.com/davisking/dlib.git
-#     GIT_TAG        v19.24
-# )
+include(FetchContent)
+FetchContent_Declare(dlib
+    GIT_REPOSITORY https://github.com/davisking/dlib.git
+    GIT_TAG        v19.24
+)
 
 
 set(DLIB_NO_GUI_SUPPORT OFF CACHE BOOL "Enable DLIB GUI support")
 
 FetchContent_MakeAvailable(dlib)
 
-find_package(Eigen3 REQUIRED)
+# find_package(Eigen3 REQUIRED)
 # find_package(dlib REQUIRED)
 
 
