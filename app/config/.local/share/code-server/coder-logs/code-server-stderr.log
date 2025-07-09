@@ -1,0 +1,21 @@
+[2025-07-09T10:39:12.372Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+[10:39:17] [172.18.0.1][63cab8ae] Client refused: version mismatch.
+[10:39:28] [172.18.0.1][3821bc4c] Client refused: version mismatch.
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+[2025-07-09T11:22:08.385Z] error Server is not running.
+[2025-07-09T11:22:43.427Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+[11:22:46] [172.18.0.1][337509d1][ManagementConnection] Unknown reconnection token (never seen).
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+[2025-07-09T11:33:36.188Z] error Server is not running.
+[2025-07-09T11:37:42.565Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+[11:37:43] [172.18.0.1][f23864b8][ExtensionHostConnection] Unknown reconnection token (never seen).
+[11:38:09] [172.18.0.1][fd6eefbd][ManagementConnection] Unknown reconnection token (never seen).
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+[2025-07-09T11:43:15.141Z] error Server is not running.
+[2025-07-09T11:55:20.322Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+[11:55:49] [172.18.0.1][a46970e9][ManagementConnection] Unknown reconnection token (never seen).
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm

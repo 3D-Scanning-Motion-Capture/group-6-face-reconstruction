@@ -39,38 +39,37 @@ int main()
 {
     ImageHandler ih;
     std::string rootDir = "../../../";
-    std::string dataDir = rootDir + "data/aria_talebizadeh_eyeblink";
-    if(ih.setDirectory(dataDir))
-    {
-        std::cout << "Loaded dataset at " << dataDir << std::endl;
-        std::cout << "Found " << ih.getColorPaths().size() << "color images." << std::endl;
-        std::cout << "Found " << ih.getDepthPaths().size() << "depth images." << std::endl;
-    }
+    ih.setDirectory(rootDir + "data/aria_talebizadeh_smile");
 
-    if (ih.loadIntrinsics(rootDir + "data/aria_talebizadeh_eyeblink/camera/c00_color_intrinsic.txt"))
+    if (ih.loadIntrinsics(rootDir + "data/aria_talebizadeh_smile/camera/c00_color_intrinsic.txt"))
     {
         std::cout << "Loaded camera intrinsics:" << std::endl;
         std::cout << "camera matrix:\n"
                   << ih.getCameraMatrix() << std::endl;
     }
-
-    cv::Mat distorted = ih.getCurrentColorFrame();
+    
+    //generate Pointcloude and save as sample_pc.ply
 
     // generate Pointcloude and save as sample_pc.ply
     pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
     ih.getColoredPointCloud(cloud);
 
-    if (pcl::io::savePLYFileBinary("sample_pc.ply", *cloud) == 0)
-    {
-        std::cout << "Saved colored pointcloud to 'sample_pc.ply'" << std::endl;
-    }
-    else
-    {
+    pcl::PointCloud<pcl::PointXYZ>::Ptr landmarkCloud(new pcl::PointCloud<pcl::PointXYZ>());
+    ih.getLandmarkPointCloud(landmarkCloud);
+
+
+    if (pcl::io::savePLYFileBinary("sample_pc.ply", *landmarkCloud) == 0) {
+        std::cout << "sample_pc.ply" << std::endl;
+    } else {
         std::cerr << "Failed to save colored point cloud!" << std::endl;
     }
 
-    // viewPointcloud(cloud);
+    pcl::PointCloud<pcl::PointXYZRGB>::Ptr combined(new pcl::PointCloud<pcl::PointXYZRGB>);
+    ih.saveCombinedPointCloud(combined, true, 50, "combined_cloud.ply");
 
-    // cv::imwrite("../output/distorted.png", distorted);
-    // cv::imwrite("../output/undistorted.png", undistorted);
+
+    //cv::imwrite("../output/distorted.png", distorted);
+    //cv::imwrite("../output/undistorted.png", undistorted);
 }
+
+
