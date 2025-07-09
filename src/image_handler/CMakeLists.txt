@@ -33,12 +33,14 @@ find_package(OpenCV REQUIRED)
 # Find PCL
 find_package(PCL REQUIRED)
 
+find_package(ZLIB REQUIRED)
+
 # Include directories
 include_directories(${EIGEN3_INCLUDE_DIRS})
 include_directories(${OpenCV_INCLUDE_DIRS})
 include_directories(${HDF5_INCLUDE_DIRS})
 include_directories(${PCL_INCLUDE_DIRS})
-
+include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 link_directories(${PCL_LIBRARY_DIRS})
 add_definitions(${PCL_DEFINITIONS})
 
@@ -47,11 +49,13 @@ add_definitions(${PCL_DEFINITIONS})
 set(SOURCES
     main.cpp
     ImageHandler.cpp
+    cnpy.cpp
 )
 
 # Header files
 set(HEADERS
     ImageHandler.h
+    cnpy.h
 )
 
 # Create executable
@@ -63,6 +67,7 @@ target_link_libraries(${PROJECT_NAME}
       ${OpenCV_LIBS}
       dlib::dlib
       ${PCL_LIBRARIES}
+      ZLIB::ZLIB
 )
 
 

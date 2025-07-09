@@ -32,6 +32,7 @@ class ImageHandler
         bool loadExtrinsics(std::string path);
         
         bool setDirectory(std::string);
+        bool setDirectory(std::string path, std::string landmarkPath); 
         void setColorDirectory(std::string path) { colorDirectory = path; }
         void setDepthDirectory(std::string path) { depthDirectory = path; }
         std::string getColorDirectory() { return colorDirectory; }
@@ -41,14 +42,19 @@ class ImageHandler
         cv::Mat getExtrinsics() { return extrinsics; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
+        std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
         bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
+        bool getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud);
         cv::Vec3f projectToCameraSpace(int u, int v, float z);
+        std::vector<std::vector<int64_t>> loadNpy(std::string path);
+        bool saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& combinedCloud,bool includeLandmarks,int landmarkSize, const std::string& outputFilename);
 
     private:
-        std::string colorDirectory, depthDirectory;
+        std::string colorDirectory, depthDirectory, landmarkDirectory;
         cv::Mat cameraMatrix, distCoeffs, extrinsics;
         cv::Mat currentColorImage, currentDepthImage;
-        std::vector<std::string> colorImages, depthImages;
+        std::vector<std::vector<int64_t>> currentLandmarks;
+        std::vector<std::string> colorImages, depthImages, landmarkFiles;
 
         bool validState = true;
         int currentIndex = -1;
