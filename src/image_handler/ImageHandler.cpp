@@ -72,14 +72,15 @@ bool ImageHandler::loadIntrinsics(std::string path)
 constexpr int NUM_LANDMARKS_68 = 68;
 
 std::vector<std::vector<int64_t>> ImageHandler::extract_68_from_98_rows(const std::vector<std::vector<int64_t>>& landmarks_98_vec) {
+
     const int mapping[NUM_LANDMARKS_68] = {
-        0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18,
-        19, 20, 21, 22, 23, 24, 26, 28, 30, 32, 33, 34, 35,
-        36, 37, 42, 43, 44, 45, 46, 51, 52, 53,
-        54, 55, 56, 57, 58, 59, 60, 61, 96, 64,
-        65, 67, 68, 69, 71, 72, 73, 75, 88, 77,
-        78, 79, 80, 81, 82, 83, 84, 85, 86, 87,
-        88, 91, 92
+        0, 2, 4, 5, 7, 9, 12, 14, 16, 18,
+        20, 22, 24, 26, 28, 30, 32, 33, 41, 35,
+        36, 38, 50, 43, 44, 47, 46, 51, 52, 53,
+        54, 55, 56, 57, 58, 59, 60, 67, 96, 64,
+        65, 66, 68, 97, 71, 72, 73, 74, 76, 77,
+        79, 80, 81, 92, 25, 83, 84, 85, 86, 87,
+        88, 78, 90, 91, 82, 93, 94, 95
     };
 
     std::vector<std::vector<int64_t>> extracted;
@@ -346,6 +347,8 @@ bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& 
 
 bool ImageHandler::getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud)
 {
+    std::cout << "Number of points Before: " << landmarkCloud->size() << std::endl;
+
     cv::Mat depthmap = getCurrentDepthFrame();
     if (depthmap.empty()) {
         std::cerr << "Depth map is empty!" << std::endl;
@@ -358,30 +361,77 @@ bool ImageHandler::getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& la
 
     landmarkCloud->clear(); // make sure it's empty
 
+    float globalDepthSum = 0.0f;
+    int globalValidDepthCount = 0;
+
     for (const auto& lm : getCurrentLandmarks()) {
         int u = static_cast<int>(lm[0]);
         int v = static_cast<int>(lm[1]);
 
-        if (u < 0 || v < 0 || u >= depthmap.cols || v >= depthmap.rows)
-            continue;
-
-        float z = depthmap.at<float>(v, u);
-        cv::Vec3f camCoord = projectToCameraSpace(u, v, z);
-        if (std::isnan(camCoord[0])) continue;
-
         pcl::PointXYZ pt;
-        pt.x = camCoord[0];
-        pt.y = camCoord[1];
-        pt.z = camCoord[2];
+
+        if (u >= 0 && v >= 0 && u < depthmap.cols && v < depthmap.rows) {
+            float z = depthmap.at<float>(v, u);
+            cv::Vec3f camCoord = projectToCameraSpace(u, v, z);
+
+            if (!std::isnan(camCoord[0])) {
+                // Valid depth and projection
+                pt.x = camCoord[0];
+                pt.y = camCoord[1];
+                pt.z = camCoord[2];
+                landmarkCloud->points.push_back(pt);
+
+                globalDepthSum += z;
+                ++globalValidDepthCount;
+                continue;
+            }
+        }
+
+        // Depth is invalid → use local neighborhood mean depth as fallback
+        float fallbackZ = 0.0f;
+        int count = 0;
+        int radius = 2; // 5x5 neighborhood
+
+        for (int dy = -radius; dy <= radius; ++dy) {
+            for (int dx = -radius; dx <= radius; ++dx) {
+                int uu = u + dx;
+                int vv = v + dy;
+                if (uu >= 0 && vv >= 0 && uu < depthmap.cols && vv < depthmap.rows) {
+                    float neighborZ = depthmap.at<float>(vv, uu);
+                    if (!std::isnan(neighborZ) && neighborZ > 0.0f) {
+                        fallbackZ += neighborZ;
+                        ++count;
+                    }
+                }
+            }
+        }
+
+        if (count > 0) {
+            fallbackZ /= count;
+        } else {
+            fallbackZ = (globalValidDepthCount > 0)
+                ? (globalDepthSum / globalValidDepthCount)
+                : 1.0f; // default fallback
+        }
+
+        // Project fallbackZ
+        cv::Vec3f fallbackCoord = projectToCameraSpace(u, v, fallbackZ);
+        pt.x = fallbackCoord[0];
+        pt.y = fallbackCoord[1];
+        pt.z = fallbackCoord[2];
+
         landmarkCloud->points.push_back(pt);
     }
+
+    std::cout << "Number of points: " << landmarkCloud->size() << std::endl;
 
     landmarkCloud->width = landmarkCloud->points.size();
     landmarkCloud->height = 1;
     landmarkCloud->is_dense = false;
 
-    return !landmarkCloud->empty();  // return true if we got any valid points
+    return !landmarkCloud->empty();
 }
+
 
 
 

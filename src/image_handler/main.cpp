@@ -48,11 +48,11 @@ int main()
                   << ih.getCameraMatrix() << std::endl;
     }
     
-    //generate Pointcloude and save as sample_pc.ply
 
     // generate Pointcloude and save as sample_pc.ply
     pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
     ih.getColoredPointCloud(cloud);
+
 
     pcl::PointCloud<pcl::PointXYZ>::Ptr landmarkCloud(new pcl::PointCloud<pcl::PointXYZ>());
     ih.getLandmarkPointCloud(landmarkCloud);
