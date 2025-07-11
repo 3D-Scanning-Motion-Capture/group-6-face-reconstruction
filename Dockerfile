@@ -45,6 +45,8 @@ RUN apt-get -y install libgoogle-glog-dev
 # RUN make install
 # ->
 RUN apt-get -y install libceres-dev
+RUN apt-get -y install libopencv-dev
+RUN apt-get -y install libpcl-dev
 
 WORKDIR /config/workspace/
 
