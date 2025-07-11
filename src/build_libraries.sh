@@ -25,7 +25,7 @@ check_and_skip() {
 clean_before_build() {
     local lib_name=$1
     local src_patterns=("${@:2}")
-    
+
     echo "Cleaning any partial builds for $lib_name..."
     for pattern in "${src_patterns[@]}"; do
         rm -rf $pattern
@@ -64,10 +64,13 @@ if ! check_and_skip "glog-0.6.0"; then
     curl -L https://github.com/google/glog/archive/refs/tags/v0.6.0.tar.gz -o v0.6.0.tar.gz
     tar -xzf v0.6.0.tar.gz
     pushd .
+    pushd .
     cd glog-0.6.0
     mkdir build
     cd build
     cmake ..
+    sudo make -j$JOBS install
+    popd
     sudo make -j$JOBS install
     popd
 fi
@@ -78,11 +81,17 @@ if ! check_and_skip "ceres-solver-2.2.0"; then
     curl -L https://github.com/ceres-solver/ceres-solver/archive/refs/tags/2.2.0.tar.gz -o 2.2.0.tar.gz
     tar -xzf 2.2.0.tar.gz
     pushd .
+    pushd .
     cd ceres-solver-2.2.0
     echo "$PWD"
     mkdir ceres-bin
     cd ceres-bin
+    echo "$PWD"
+    mkdir ceres-bin
+    cd ceres-bin
     cmake ..
+    sudo make -j$JOBS install
+    popd
     sudo make -j$JOBS install
     popd
 fi
@@ -90,17 +99,20 @@ fi
 # 4. OpenCV - with minimal modules for face reconstruction
 echo "=== Building OpenCV ==="
 if ! check_and_skip "opencv-4.8.0"; then
-    
+
     echo "Downloading OpenCV..."
     curl -L https://github.com/opencv/opencv/archive/4.8.0.tar.gz -o 4.8.0.tar.gz
-    
+
     echo "Extracting OpenCV..."
     tar -xzf 4.8.0.tar.gz
+    pushd .
     pushd .
     cd opencv-4.8.0
     mkdir build
     cd build
     cmake ..
+    sudo make -j$JOBS install
+    popd
     sudo make -j$JOBS install
     popd
 fi
@@ -111,9 +123,13 @@ if ! check_and_skip "glfw-3.4"; then
     curl -L https://github.com/glfw/glfw/archive/3.4.tar.gz -o 3.4.tar.gz
     tar -xzf 3.4.tar.gz
     pushd .
+    pushd .
     cd glfw-3.4
     mkdir build
     cd build
+    cmake -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_X11=ON ..
+    sudo make -j$JOBS install
+    popd
     cmake -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_X11=ON ..
     sudo make -j$JOBS install
     popd
@@ -122,12 +138,16 @@ fi
 # 6. dlib
 echo "=== Building dlib ==="
 if ! check_and_skip "dlib-19.24"; then
+if ! check_and_skip "dlib-19.24"; then
     curl -L https://github.com/davisking/dlib/archive/v19.24.tar.gz -o v19.24.tar.gz
     tar -xzf v19.24.tar.gz
     mkdir -p dlib-19.24/build
     pushd .
+    pushd .
     cd dlib-19.24/build
     cmake ..
+    sudo make -j$JOBS install
+    popd
     sudo make -j$JOBS install
     popd
 fi
@@ -138,25 +158,47 @@ if ! check_and_skip "hdf5-1.14.3"; then
     curl -L -o hdf5-1.14.3.tar.gz "https://support.hdfgroup.org/ftp/HDF5/releases/hdf5-1.14/hdf5-1.14.3/src/hdf5-1.14.3.tar.gz"
     tar -xzf hdf5-1.14.3.tar.gz
     pushd .
+    pushd .
     cd hdf5-1.14.3
     mkdir build
-    cd build 
+    cd build
     cmake ..
+    sudo make -j$JOBS install
+    popd
     sudo make -j$JOBS install
     popd
 fi
 
+# 8. Cereal (header-only library)
+echo "=== Building Cereal ==="
+if ! check_and_skip "cereal"; then
+    git clone https://github.com/USCiLab/cereal.git
+    pushd .
+    cd cereal
+    mkdir build
+    cd build
+    cmake ..
+    make
+    popd
+fi
 
 echo ""
 echo "=== All libraries built successfully! ==="
 echo "Libraries installed in: $(pwd)"
 echo ""
 echo "------------------------------------"
+echo "------------------------------------"
 echo "Summary:"
 ls -la | grep -E "^d" | grep -v "\.$"
 # cd ../..
 # ls -l
 echo "------------------------------------"
+# cd ../..
+# ls -l
+echo "------------------------------------"
 echo "Removing unwanted .gz files"
 pwd
+pwd
 rm -rf *.gz
+
+
