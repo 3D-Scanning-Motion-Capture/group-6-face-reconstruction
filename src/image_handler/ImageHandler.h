@@ -24,6 +24,7 @@ class ImageHandler
         bool loadExtrinsics(std::string path);
         
         bool setDirectory(std::string);
+        bool setDirectory(std::string path, std::string landmarkPath); 
         void setColorDirectory(std::string path) { colorDirectory = path; }
         void setDepthDirectory(std::string path) { depthDirectory = path; }
         std::string getColorDirectory() { return colorDirectory; }
@@ -31,18 +32,21 @@ class ImageHandler
         cv::Mat getCameraMatrix() { return cameraMatrix; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
-        std::vector<std::string> getColorPaths() { return colorImages; }
-        std::vector<std::string> getDepthPaths() { return depthImages; }
-        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud);
+        std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
+        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
+        bool getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud);
+        cv::Vec3f projectToCameraSpace(int u, int v, float z);
+        std::vector<std::vector<int64_t>> loadNpy(std::string path);
+        std::vector<std::vector<int64_t>> extract_68_from_98_rows(const std::vector<std::vector<int64_t>>& landmarks_98_vec);
+        bool saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& combinedCloud,bool includeLandmarks,int landmarkSize, const std::string& outputFilename);
         void resetDirectory();
 
-        float fx, fy, cx, cy;
-
     private:
-        std::string colorDirectory, depthDirectory;
-        cv::Mat cameraMatrix;
+        std::string colorDirectory, depthDirectory, landmarkDirectory;
+        cv::Mat cameraMatrix, distCoeffs, extrinsics;
         cv::Mat currentColorImage, currentDepthImage;
-        std::vector<std::string> colorImages, depthImages;
+        std::vector<std::vector<int64_t>> currentLandmarks;
+        std::vector<std::string> colorImages, depthImages, landmarkFiles;
 
         bool validState = true;
         int currentIndex = -1;

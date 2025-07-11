@@ -1,0 +1,11 @@
+2025-07-09 11:22:46.009 [info] 
+
+
+
+
+2025-07-09 11:22:46.024 [info] Extension host agent started.
+2025-07-09 11:22:46.070 [error] [172.18.0.1][337509d1][ManagementConnection] Unknown reconnection token (never seen).
+2025-07-09 11:23:15.918 [info] [172.18.0.1][fd6eefbd][ManagementConnection] New connection established.
+2025-07-09 11:23:16.513 [info] ComputeTargetPlatform: linux-x64
+2025-07-09 11:23:16.898 [info] [172.18.0.1][f23864b8][ExtensionHostConnection] New connection established.
+2025-07-09 11:23:17.044 [info] [172.18.0.1][f23864b8][ExtensionHostConnection] <684> Launched Extension Host Process.
