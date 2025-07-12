@@ -32,6 +32,13 @@ class ImageHandler
         cv::Mat getCameraMatrix() { return cameraMatrix; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
+        std::vector<std::string> getColorPaths() { return colorImages; }
+        std::vector<std::string> getDepthPaths() { return depthImages; }
+        
+        // Camera intrinsic parameters
+        float fx, fy, cx, cy;
+        
+        int getCurrentIndex() { return currentIndex; }
         std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
         bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
         bool getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud);
