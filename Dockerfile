@@ -7,6 +7,15 @@ RUN apt-get -y update && apt-get install -y
 RUN apt-get -y install cmake libgflags-dev libatlas-base-dev libeigen3-dev libsuitesparse-dev build-essential g++ gdb python3-dev autotools-dev libicu-dev libbz2-dev libboost-all-dev libflann-dev libfreeimage3 libfreeimage-dev lz4
 # ->
 
+RUN apt-get update && apt-get install -y \
+    libx11-dev \
+    libxrandr-dev \
+    libxinerama-dev \
+    libxcursor-dev \
+    libxi-dev
+
+RUN apt-get -y install libpcl-dev
+
 # Configure GCC 9
 # <-
 RUN apt-get -y install gcc-9 g++-9

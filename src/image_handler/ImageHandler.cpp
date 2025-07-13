@@ -38,6 +38,7 @@ bool ImageHandler::loadIntrinsics(std::string path)
     std::vector<float> params;
     for(std::string s : vals)
     {
+        if (s.empty()) continue; // Skip empty strings
         params.push_back(std::stod(s));
     }
 

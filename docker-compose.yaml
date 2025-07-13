@@ -12,12 +12,18 @@ services:
       - SUDO_PASSWORD=password #optional
       - DEFAULT_WORKSPACE=/config/workspace #optional
     volumes:
+      - ./:/config/workspace
+      - ./.git:/config/workspace/.git
       - ./app/config:/config
       - ./src:/config/workspace/src
       - ./data:/config/workspace/data
       - ./scripts:/config/workspace/scripts
       - ./build:/config/workspace/build
+      - ./.gitignore:/config/workspace/.gitignore
       - ./CMakeLists.txt:/config/workspace/CMakeLists.txt
+      - ./docker-compose.yaml:/config/workspace/docker-compose.yaml
+      - ./Dockerfile:/config/workspace/Dockerfile
+      - ./README.md:/config/workspace/README.md
     ports:
       - 8443:8443
     restart: unless-stopped
