@@ -55,8 +55,9 @@ set(SOURCES
     camera_model.cpp
     energy_functions.cpp
     optimization.cpp
-    ../image_handler/ImageHandler.cpp
     procrustes.cpp
+    ../image_handler/ImageHandler.cpp
+    ../image_handler/cnpy.cpp
 )
 
 # Header files
@@ -65,9 +66,10 @@ set(HEADERS
     camera_model.h
     energy_functions.h
     optimization.h
-    ../image_handler/ImageHandler.h
     procrustes.h
     Eigen.h
+    ../image_handler/ImageHandler.h
+    ../image_handler/cnpy.h
 )
 
 # Create executable
@@ -82,6 +84,8 @@ target_link_libraries(face-reconstruction
       glfw
       dlib::dlib
       ${HDF5_LIBRARIES}
+      ${PCL_LIBRARIES}
+
 )
 
 

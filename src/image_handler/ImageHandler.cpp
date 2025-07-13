@@ -55,8 +55,10 @@ bool ImageHandler::loadIntrinsics(std::string path)
         return false;
     }
 
-    float cx = params[0], cy = params[1];
-    float fx = params[2], fy = params[3];
+    cx = params[0]; 
+    cy = params[1];
+    fx = params[2]; 
+    fy = params[3];
 
     cameraMatrix = (cv::Mat_<float>(3, 3) << 
                     fx, 0, cx,
