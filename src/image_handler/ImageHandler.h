@@ -29,6 +29,8 @@ class ImageHandler
         void setDepthDirectory(std::string path) { depthDirectory = path; }
         std::string getColorDirectory() { return colorDirectory; }
         std::string getDepthDirectory() { return depthDirectory; }
+        std::vector<std::string> getColorPaths() { return colorImages; }
+        std::vector<std::string> getDepthPaths() { return depthImages; }
         cv::Mat getCameraMatrix() { return cameraMatrix; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
@@ -41,6 +43,7 @@ class ImageHandler
         bool saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& combinedCloud,bool includeLandmarks,int landmarkSize, const std::string& outputFilename);
         void resetDirectory();
 
+        float cx, cy, fx, fy;
     private:
         std::string colorDirectory, depthDirectory, landmarkDirectory;
         cv::Mat cameraMatrix, distCoeffs, extrinsics;
