@@ -1,14 +1,18 @@
 #include <iostream>
 #include <opencv2/opencv.hpp>
 #include "basel_face_model.h"
-#include "camera_model.h"
-#include "energy_functions.h"
-#include "optimization.h"
 #include "procrustes.h"
 #include "Eigen.h"
 #include "../image_handler/ImageHandler.h"
 
-int main(int argc, char *argv[])
+// Camera intrinsics structure
+struct CameraIntrinsics {
+    double fx, fy, cx, cy;
+    CameraIntrinsics(double fx, double fy, double cx, double cy) 
+        : fx(fx), fy(fy), cx(cx), cy(cy) {}
+};
+
+int main(int, char *[])
 {
     std::cout << "3D Face Reconstruction using Basel Face Model" << std::endl;
     std::cout << "=============================================" << std::endl;
@@ -18,8 +22,7 @@ int main(int argc, char *argv[])
         std::cout << "=============================================" << std::endl;
         std::cout << "--------------setting up dataset-------------" << std::endl;
         ImageHandler ih;
-        std::string rootDir = "../../../";
-        std::string dataDir = rootDir + "data/aria_talebizadeh_eyeblink";
+        std::string dataDir = "../data/aria_talebizadeh_eyeblink";
         if (ih.setDirectory(dataDir))
         {
             std::cout << "Loaded dataset at " << dataDir << std::endl;
@@ -53,108 +56,84 @@ int main(int argc, char *argv[])
         // Initialize Basel Face Model
         std::cout << "1. Initializing Basel Face Model..." << std::endl;
         BaselFaceModel face_model;
-        if (!face_model.loadModel("../data/basel_face_model.h5"))
+        if (!face_model.loadModel("../data"))
         {
-            std::cout << "Warning: Using dummy BFM data. For real reconstruction, "
-                      << "download the Basel Face Model." << std::endl;
-        }
-
-        // Load target image
-        std::string image_path = (argc > 1) ? argv[1] : "../data/arnold.png";
-        std::cout << "2. Loading target image: " << image_path << std::endl;
-        cv::Mat target_image = cv::imread(image_path);
-
-        if (target_image.empty())
-        {
-            std::cerr << "Error: Could not load image " << image_path << std::endl;
+            std::cerr << "Error: Could not load Basel Face Model from ../data" << std::endl;
             return -1;
         }
 
-        // Initialize camera parameters
-        // TODO: Adapt fully to ImageHandler
-        std::cout << "3. Setting up camera model..." << std::endl;
-        CameraParameters cam_params;
-        cam_params.fx = ih.fx;
-        cam_params.fy = ih.fy;
-        cam_params.cx = ih.cx;
-        cam_params.cy = ih.cy;
+        // TODO: Load the Basel Face Model Landmarks from data/bfm_landmark_3d.txt
+        std::cout << "2. Loading Basel Face Model Landmarks in 3D..." << std::endl;
+        std::cout << "Loaded Landmarks are under data/landmarks_68_points.ply" << std::endl;
 
-        // Initialize optimization parameters
-        std::cout << "4. Initializing optimization parameters..." << std::endl;
-        OptimizationParameters opt_params(199, 199); // BFM shape and color components
-        opt_params.camera_params = cam_params;
+        // Use current frame from Aria dataset
+        std::cout << "3. Using current Aria frame..." << std::endl;
+        cv::Mat target_image = ih.getCurrentColorFrame();
 
-        // Create dummy landmarks (in real application, use facial landmark detector)
+        if (target_image.empty())
+        {
+            std::cerr << "Error: Could not load current color frame from Aria dataset" << std::endl;
+            return -1;
+        }
+        
+        std::cout << "Image size: " << target_image.cols << "x" << target_image.rows << std::endl;
+
+        // Load real landmarks from Aria dataset
+        std::cout << "4. Loading facial landmarks from Aria dataset..." << std::endl;
         std::vector<cv::Point2f> landmarks_2d;
         std::vector<int> landmark_indices;
-
-        // Add some dummy landmarks for demonstration
-        for (int i = 0; i < 10; ++i)
+        
+        auto current_landmarks = ih.getCurrentLandmarks();
+        if (current_landmarks.empty())
         {
-
-            landmarks_2d.push_back(cv::Point2f(
-                target_image.cols * 0.3 + (i % 3) * 50,
-                target_image.rows * 0.4 + (i / 3) * 30));
-            landmark_indices.push_back(i * 1000); // Dummy indices
+            std::cerr << "Error: No landmarks found in current frame" << std::endl;
+            return -1;
+        }
+        
+        std::cout << "Found " << current_landmarks.size() << " landmarks" << std::endl;
+        
+        // Convert landmarks to cv::Point2f and create indices
+        for (size_t i = 0; i < current_landmarks.size(); ++i)
+        {
+            if (current_landmarks[i].size() >= 2)
+            {
+                landmarks_2d.push_back(cv::Point2f(
+                    static_cast<float>(current_landmarks[i][0]),
+                    static_cast<float>(current_landmarks[i][1])
+                ));
+                landmark_indices.push_back(static_cast<int>(i));
+            }
         }
 
-        // Rigid alignment
-        std::vector<Vector3f> modelLandmarks; // We want to find the transform to align the face model to the landmarks of our input data
-        std::vector<Vector3f> dataLandmarks;  // -> modelLandmarks = sourcePoints, dataLandmarks = targetLandmarks
-        // Eigen::Affine3f modelToDataTransform = Procrustes::getTransformation(modelLandmarks, dataLandmarks);
-        // Procrustes::transformPoints()            // TODO: transform whole face model, not just landmarks
-        // backproject onto image (?)
+        // Get 3D landmarks from depth data for better alignment
+        std::cout << 5. Computing 3D landmark positions from depth data..." << std::endl;
+        pcl::PointCloud<pcl::PointXYZ>::Ptr landmark_3d_cloud(new pcl::PointCloud<pcl::PointXYZ>());
+        if (ih.getLandmarkPointCloud(landmark_3d_cloud))
+        {
+            std::cout << "Successfully computed " << landmark_3d_cloud->size() << " 3D landmark points" << std::endl;
+        }
+        else
+        {
+            std::cout << "Warning: Could not compute 3D landmarks from depth, using 2D only" << std::endl;
+        }
 
-        std::cout << "5. Setting up energy functions..." << std::endl;
-        EnergyFunctions energy_func(face_model, target_image);
+        // Initialize camera intrinsics
+        std::cout << "6. Setting up camera intrinsics..." << std::endl;
+        CameraIntrinsics cam_intrinsics(ih.fx, ih.fy, ih.cx, ih.cy);
+        std::cout << "Camera intrinsics: fx=" << cam_intrinsics.fx << ", fy=" << cam_intrinsics.fy 
+                  << ", cx=" << cam_intrinsics.cx << ", cy=" << cam_intrinsics.cy << std::endl;
+
+        // Initialize optimization parameters
+        std::cout << "7. Initializing optimization parameters..." << std::endl;
+        //OptimizationParameters opt_params(99, 99);
+
+        std::cout << "8. Setting up energy functions in progress" << std::endl;
 
         // Configure optimization
-        std::cout << "6. Starting optimization..." << std::endl;
-        OptimizationSettings opt_settings;
-        opt_settings.max_iterations = 50;
-        opt_settings.verbose = true;
-        opt_settings.w_sparse = 10.0;
-        opt_settings.w_reg = 0.01;
+        // std::cout << "8. Starting optimization in progress" << std::endl;
 
-        GaussNewtonOptimizer optimizer(opt_settings);
+        // std::cout << "\n9. Optimization Results in progress" << std::endl;
 
-        // Run optimization
-        bool success = optimizer.optimize(opt_params, energy_func,
-                                          landmarks_2d, landmark_indices);
-
-        // Display results
-        std::cout << "\n7. Optimization Results:" << std::endl;
-        auto stats = optimizer.getStats();
-        std::cout << "   Iterations: " << stats.iterations << std::endl;
-        std::cout << "   Converged: " << (stats.converged ? "Yes" : "No") << std::endl;
-        std::cout << "   Initial Energy: " << stats.initial_energy << std::endl;
-        std::cout << "   Final Energy: " << stats.final_energy << std::endl;
-        std::cout << "   Energy Reduction: "
-                  << (stats.initial_energy - stats.final_energy) << std::endl;
-
-        // Generate final 3D face
-        std::cout << "\n8. Generating final 3D face model..." << std::endl;
-        Eigen::MatrixXd final_face = face_model.generateFace(
-            opt_params.shape_params, opt_params.color_params);
-
-        std::cout << "Face reconstruction completed!" << std::endl;
-        std::cout << "Shape parameters (first 10): ";
-        for (int i = 0; i < std::min(10, (int)opt_params.shape_params.size()); ++i)
-        {
-            std::cout << opt_params.shape_params[i] << " ";
-        }
-        std::cout << std::endl;
-
-        // Display target image with landmarks
-        cv::Mat display_image = target_image.clone();
-        for (const auto &pt : landmarks_2d)
-        {
-            cv::circle(display_image, pt, 3, cv::Scalar(0, 255, 0), -1);
-        }
-        if (cv::imwrite("original_landmarks.png", display_image))
-        {
-            std::cout << "Wrote landmark visualization to 'original_landmarks.png'";
-        }
     }
     catch (const std::exception &e)
     {

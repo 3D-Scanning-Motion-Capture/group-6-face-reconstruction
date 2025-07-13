@@ -4,12 +4,9 @@ project(face-reconstruction)
 
 # Options
 set(CMAKE_CXX_STANDARD 14)
-set(LIBRARY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../Libs CACHE PATH "Path to lib folder")
-set(Eigen3_DIR ${LIBRARY_DIR}/eigen-3.4.0/cmake CACHE PATH "Path to installed Eigen")
-set(glog_DIR ${LIBRARY_DIR}/glog-0.6.0/build CACHE PATH "Path to installed glog")
-set(Ceres_DIR ${LIBRARY_DIR}/ceres-solver-2.2.0/Build CACHE PATH "Path to installed Ceres")
-set(OpenCV_DIR ${LIBRARY_DIR}/opencv-4.8.0/build CACHE PATH "Path to installed OpenCV")
-set(HDF5_DIR ${LIBRARY_DIR}/hdf5-1.14.3 CACHE PATH "Path to installed HDF5")
+
+# Set library directory
+set(LIBRARY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../Libs)
 
 # Add dlib from source
 add_subdirectory(${LIBRARY_DIR}/dlib-19.24 dlib_build)
@@ -52,20 +49,15 @@ include_directories(${PCL_INCLUDE_DIRS})
 set(SOURCES
     main.cpp
     basel_face_model.cpp
-    camera_model.cpp
-    energy_functions.cpp
-    optimization.cpp
-    ../image_handler/ImageHandler.cpp
+        ../image_handler/ImageHandler.cpp
+    ../image_handler/cnpy.cpp
     procrustes.cpp
 )
 
 # Header files
 set(HEADERS
     basel_face_model.h
-    camera_model.h
-    energy_functions.h
-    optimization.h
-    ../image_handler/ImageHandler.h
+        ../image_handler/ImageHandler.h
     procrustes.h
     Eigen.h
 )
@@ -82,6 +74,7 @@ target_link_libraries(face-reconstruction
       glfw
       dlib::dlib
       ${HDF5_LIBRARIES}
+      ${PCL_LIBRARIES}
 )
 
 

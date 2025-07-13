@@ -90,3 +90,49 @@
 [14:57:35] ComputeTargetPlatform: linux-x64
 [14:57:36] [172.18.0.1][4a40332d][ExtensionHostConnection] New connection established.
 [14:57:37] [172.18.0.1][4a40332d][ExtensionHostConnection] <734> Launched Extension Host Process.
+[2025-07-11T14:05:40.625Z] info  code-server 4.101.2 aff005e19626ac6802223713fa569e743c125725
+[2025-07-11T14:05:40.629Z] info  Using user-data-dir /config/data
+[2025-07-11T14:05:40.636Z] info  Using config file /config/.config/code-server/config.yaml
+[2025-07-11T14:05:40.637Z] info  HTTP server listening on http://0.0.0.0:8443/
+[2025-07-11T14:05:40.637Z] info    - Authentication is enabled
+[2025-07-11T14:05:40.637Z] info      - Using password from $PASSWORD
+[2025-07-11T14:05:40.637Z] info    - Not serving HTTPS
+[2025-07-11T14:05:40.637Z] info  Session server listening on /config/data/code-server-ipc.sock
+[14:05:42] 
+
+
+
+
+[14:05:43] Extension host agent started.
+[14:05:43] [172.20.0.1][d61ff51b][ManagementConnection] New connection established.
+[14:05:44] ComputeTargetPlatform: linux-arm64
+[14:05:44] [172.20.0.1][7909cb67][ExtensionHostConnection] New connection established.
+[14:05:44] [172.20.0.1][7909cb67][ExtensionHostConnection] <702> Launched Extension Host Process.
+[2025-07-12T14:11:17.653Z] info  code-server 4.101.2 aff005e19626ac6802223713fa569e743c125725
+[2025-07-12T14:11:17.657Z] info  Using user-data-dir /config/data
+[2025-07-12T14:11:17.664Z] info  Using config file /config/.config/code-server/config.yaml
+[2025-07-12T14:11:17.664Z] info  HTTP server listening on http://0.0.0.0:8443/
+[2025-07-12T14:11:17.664Z] info    - Authentication is enabled
+[2025-07-12T14:11:17.664Z] info      - Using password from $PASSWORD
+[2025-07-12T14:11:17.664Z] info    - Not serving HTTPS
+[2025-07-12T14:12:26.104Z] info  code-server 4.101.2 aff005e19626ac6802223713fa569e743c125725
+[2025-07-12T14:12:26.105Z] info  Using user-data-dir /config/data
+[2025-07-12T14:12:26.110Z] info  Using config file /config/.config/code-server/config.yaml
+[2025-07-12T14:12:26.110Z] info  HTTP server listening on http://0.0.0.0:8443/
+[2025-07-12T14:12:26.110Z] info    - Authentication is enabled
+[2025-07-12T14:12:26.110Z] info      - Using password from $PASSWORD
+[2025-07-12T14:12:26.110Z] info    - Not serving HTTPS
+[14:12:28] 
+
+
+
+
+[14:12:28] Extension host agent started.
+[14:12:31] [172.20.0.1][96c5d3b1][ManagementConnection] New connection established.
+[14:12:32] ComputeTargetPlatform: linux-arm64
+[14:12:32] [172.20.0.1][745b449d][ExtensionHostConnection] New connection established.
+[14:12:32] [172.20.0.1][745b449d][ExtensionHostConnection] <876> Launched Extension Host Process.
+[16:47:16] [172.20.0.1][745b449d][ExtensionHostConnection] The client has reconnected.
+[16:47:16] [172.20.0.1][96c5d3b1][ManagementConnection] The client has reconnected.
+[05:22:45] [172.20.0.1][96c5d3b1][ManagementConnection] The client has reconnected.
+[05:22:45] [172.20.0.1][745b449d][ExtensionHostConnection] The client has reconnected.

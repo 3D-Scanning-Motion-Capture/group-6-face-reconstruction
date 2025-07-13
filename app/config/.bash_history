@@ -36,3 +36,16 @@ make
 ./image_handler 
 make
 ./image_handler 
+cd src/face-reconstruction/load-3dmm-landmarks/
+mkdir build && cd build
+cmake ..
+cmake ..
+cd ..
+mkdir build && cd build
+cmake ..
+cd src/image_handler/
+mkdir build && cd build
+cmake ..
+cd ..
+mkdir build && cd build
+cmake ..

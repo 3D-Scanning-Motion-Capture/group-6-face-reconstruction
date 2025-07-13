@@ -24,3 +24,21 @@ File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.w
 [14:57:25] [172.18.0.1][c1c71774][ExtensionHostConnection] Unknown reconnection token (never seen).
 File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
 File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
+[14:05:58] [172.20.0.1][4ec90eb8][ManagementConnection] Unknown reconnection token (never seen).
+[2025-07-12T14:11:17.662Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+[2025-07-12T14:11:24.194Z] error Server is not running.
+[2025-07-12T14:12:26.109Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm
+[node.js fs] readdir with filetypes failed with error:  Error: ENOENT: no such file or directory, scandir '/config/workspace/src/face-reconstruction/load-3dmm-landmarks'
+    at async Object.readdir (node:internal/fs/promises:949:18)
+    at async aO (file:///app/code-server/lib/vscode/out/server-main.js:27:88187)
+    at async Object.gh (file:///app/code-server/lib/vscode/out/server-main.js:27:88116)
+    at async Uu.readdir (file:///app/code-server/lib/vscode/out/server-main.js:67:16002) {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'scandir',
+  path: '/config/workspace/src/face-reconstruction/load-3dmm-landmarks'
+}
