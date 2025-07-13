@@ -3,9 +3,53 @@
 # Robust build script that handles partial builds properly
 set -e
 
+# install dependencies using package manager (should be installed through dockerfile already, but just in case)
+
+
+apt-get update && apt-get install -y \
+    libx11-dev \
+    libxrandr-dev \
+    libxinerama-dev \
+    libxcursor-dev \
+    libxi-dev \
+    cmake \
+    libgflags-dev \
+    libatlas-base-dev \
+    libeigen3-dev \
+    libsuitesparse-dev \
+    build-essential \
+    g++ \
+    gdb \
+    python3-dev \
+    autotools-dev \
+    libicu-dev \
+    libbz2-dev \
+    libboost-all-dev \
+    libflann-dev \
+    libfreeimage3 \
+    libfreeimage-dev \
+    lz4 \
+    libpng-dev \
+    libpcl-dev
+
+
 LIBS_DIR="Libs"
 mkdir -p "$LIBS_DIR"
 cd "$LIBS_DIR"
+
+LIBS_PATH=$(pwd)
+
+echo "Libraries will be built in: $LIBS_PATH"
+
+# BUILD_INSIDE_DOCKER=false
+# if [ "$BUILD_INSIDE_DOCKER" = true ]; then
+#     echo "This script will build internally inside the docker container and copy back the results."
+#     rm -rf /tmp_build
+#     mkdir -p /tmp_build/Libs
+#     cd /tmp_build/Libs
+#     echo "Temporary build directory: $(pwd)"
+# fi
+
 
 echo "Building libraries in $(pwd)"
 echo "Available CPU cores: $(nproc)"
@@ -41,9 +85,6 @@ get_job_count() {
     echo $job_count
 }
 
-# set JOBS to desired number of threads you want to use
-# or use get_job_count()
-# JOBS=$(get_job_count)
 JOBS=$(nproc)
 echo "Using $JOBS parallel jobs for compilation"
 echo ""
@@ -64,13 +105,10 @@ if ! check_and_skip "glog-0.6.0"; then
     curl -L https://github.com/google/glog/archive/refs/tags/v0.6.0.tar.gz -o v0.6.0.tar.gz
     tar -xzf v0.6.0.tar.gz
     pushd .
-    pushd .
     cd glog-0.6.0
     mkdir build
     cd build
     cmake ..
-    sudo make -j$JOBS install
-    popd
     sudo make -j$JOBS install
     popd
 fi
@@ -81,17 +119,11 @@ if ! check_and_skip "ceres-solver-2.2.0"; then
     curl -L https://github.com/ceres-solver/ceres-solver/archive/refs/tags/2.2.0.tar.gz -o 2.2.0.tar.gz
     tar -xzf 2.2.0.tar.gz
     pushd .
-    pushd .
     cd ceres-solver-2.2.0
     echo "$PWD"
     mkdir ceres-bin
     cd ceres-bin
-    echo "$PWD"
-    mkdir ceres-bin
-    cd ceres-bin
     cmake ..
-    sudo make -j$JOBS install
-    popd
     sudo make -j$JOBS install
     popd
 fi
@@ -106,30 +138,24 @@ if ! check_and_skip "opencv-4.8.0"; then
     echo "Extracting OpenCV..."
     tar -xzf 4.8.0.tar.gz
     pushd .
-    pushd .
     cd opencv-4.8.0
     mkdir build
     cd build
     cmake ..
     sudo make -j$JOBS install
     popd
-    sudo make -j$JOBS install
-    popd
 fi
+
 
 # 6. dlib
 echo "=== Building dlib ==="
-if ! check_and_skip "dlib-19.24"; then
 if ! check_and_skip "dlib-19.24"; then
     curl -L https://github.com/davisking/dlib/archive/v19.24.tar.gz -o v19.24.tar.gz
     tar -xzf v19.24.tar.gz
     mkdir -p dlib-19.24/build
     pushd .
-    pushd .
     cd dlib-19.24/build
     cmake ..
-    sudo make -j$JOBS install
-    popd
     sudo make -j$JOBS install
     popd
 fi
@@ -140,21 +166,27 @@ if ! check_and_skip "hdf5-1.14.3"; then
     curl -L -o hdf5-1.14.3.tar.gz "https://support.hdfgroup.org/ftp/HDF5/releases/hdf5-1.14/hdf5-1.14.3/src/hdf5-1.14.3.tar.gz"
     tar -xzf hdf5-1.14.3.tar.gz
     pushd .
-    pushd .
     cd hdf5-1.14.3
     mkdir build
     cd build
     cmake ..
     sudo make -j$JOBS install
     popd
-    sudo make -j$JOBS install
-    popd
 fi
 
 
+# if [ "$BUILD_INSIDE_DOCKER" = true ]; then
+#     cd ..
+#     echo "=== Copying libraries to final destination ==="
+#     cp -r Libs/* ${LIBS_PATH}
+#     echo "=== Cleaning up temporary build directory ==="
+#     rm -rf /tmp_build/Libs
+#     cd ${LIBS_PATH}
+# fi
+
 echo ""
 echo "=== All libraries built successfully! ==="
-echo "Libraries installed in: $(pwd)"
+echo "Libraries installed in: ${LIBS_PATH}"
 echo ""
 echo "------------------------------------"
 echo "------------------------------------"
@@ -167,8 +199,7 @@ echo "------------------------------------"
 # ls -l
 echo "------------------------------------"
 echo "Removing unwanted .gz files"
-pwd
-pwd
-rm -rf *.gz
+rm -rf Libs/*.gz
+cd ..
 
 
