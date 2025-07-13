@@ -42,18 +42,7 @@ WORKDIR /build_image
 RUN apt-get -y install libgoogle-glog-dev
 # ->
 
-# Install Ceres Solver
-# <-
-# WORKDIR /build_image
-# RUN git clone https://ceres-solver.googlesource.com/ceres-solver
-# WORKDIR /build_image/ceres-solver
-# RUN mkdir build
-# WORKDIR /build_image/ceres-solver/build
-# RUN cmake .. -DMINIGLOG=ON -DGFLAGS=OFF -DBUILD_DOCUMENTATION=OFF
-# RUN make -j 4
-# RUN make install
-# ->
-RUN apt-get -y install libceres-dev
+RUN apt-get update && apt-get -y install --fix-missing libceres-dev libopencv-dev libpcl-dev
 
 WORKDIR /config/workspace/
 
