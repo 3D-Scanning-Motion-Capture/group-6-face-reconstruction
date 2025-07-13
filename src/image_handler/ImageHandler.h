@@ -33,8 +33,6 @@ class ImageHandler
         cv::Mat getCameraMatrix() { return cameraMatrix; }
         cv::Mat getCurrentColorFrame() { return currentColorImage; }
         cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
-        std::vector<std::string> getColorPaths() { return colorImages; }
-        std::vector<std::string> getDepthPaths() { return depthImages; }
         
         // Camera intrinsic parameters
         float fx, fy, cx, cy;
@@ -49,7 +47,6 @@ class ImageHandler
         bool saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& combinedCloud,bool includeLandmarks,int landmarkSize, const std::string& outputFilename);
         void resetDirectory();
 
-        float cx, cy, fx, fy;
     private:
         std::string colorDirectory, depthDirectory, landmarkDirectory;
         cv::Mat cameraMatrix, distCoeffs, extrinsics;
