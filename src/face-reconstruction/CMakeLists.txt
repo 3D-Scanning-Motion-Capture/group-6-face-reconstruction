@@ -71,7 +71,6 @@ target_link_libraries(face-reconstruction
       glog::glog
       Eigen3::Eigen
       ${OpenCV_LIBS}
-      glfw
       dlib::dlib
       ${HDF5_LIBRARIES}
       ${PCL_LIBRARIES}

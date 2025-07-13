@@ -21,8 +21,7 @@ class ImageHandler
 
         bool nextFrame();
         bool loadIntrinsics(std::string path);
-        bool loadExtrinsics(std::string path);
-        
+
         bool setDirectory(std::string);
         bool setDirectory(std::string path, std::string landmarkPath); 
         void setColorDirectory(std::string path) { colorDirectory = path; }

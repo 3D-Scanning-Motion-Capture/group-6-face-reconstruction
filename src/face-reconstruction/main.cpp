@@ -117,12 +117,6 @@ int main(int, char *[])
             std::cout << "Warning: Could not compute 3D landmarks from depth, using 2D only" << std::endl;
         }
 
-        // Initialize camera intrinsics
-        std::cout << "6. Setting up camera intrinsics..." << std::endl;
-        CameraIntrinsics cam_intrinsics(ih.fx, ih.fy, ih.cx, ih.cy);
-        std::cout << "Camera intrinsics: fx=" << cam_intrinsics.fx << ", fy=" << cam_intrinsics.fy 
-                  << ", cx=" << cam_intrinsics.cx << ", cy=" << cam_intrinsics.cy << std::endl;
-
         // Initialize optimization parameters
         std::cout << "7. Initializing optimization parameters..." << std::endl;
         //OptimizationParameters opt_params(99, 99);

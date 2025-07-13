@@ -82,3 +82,24 @@ mkdir build && cd build
 cmake ..
 make
 ./load_3dmm_landmarks 
+cd src/face-reconstruction/
+mkdir build && cd build
+cmake ..
+make
+cd ..
+mkdir build && cd build
+cd ..
+cd build
+cmake ..
+make
+./face-reconstruction 
+cd ..
+mkdir build && cd build
+cmake ..
+make
+./face-reconstruction 
+cd ..
+mkdir build && cd build
+cmake ..
+make
+./face-reconstruction 
