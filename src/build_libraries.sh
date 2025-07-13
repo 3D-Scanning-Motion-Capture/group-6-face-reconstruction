@@ -29,7 +29,8 @@ apt-get update && apt-get install -y \
     libfreeimage3 \
     libfreeimage-dev \
     lz4 \
-    libpng-dev
+    libpng-dev \
+    libpcl-dev
 
 
 LIBS_DIR="Libs"
