@@ -1,6 +1,7 @@
 #include "basel_face_model.h"
 #include <iostream>
 #include <fstream>
+#include <sstream>
 
 BaselFaceModel::BaselFaceModel()
     : num_vertices_(0), num_triangles_(0), num_shape_components_(0), num_color_components_(0) {
@@ -9,32 +10,90 @@ BaselFaceModel::BaselFaceModel()
 BaselFaceModel::~BaselFaceModel() {
 }
 
-bool BaselFaceModel::loadModel(const std::string& model_path) {
-    std::cout << "Loading Basel Face Model from: " << model_path << std::endl;
+bool BaselFaceModel::loadModel(const std::string& data_dir) {
+    std::string bfm_path = data_dir + "/model2019_fullHead_lvl1.ply";
+    std::cout << "Loading Basel Face Model from: " << bfm_path << std::endl;
 
-    // Initialize with dummy data for now
-    // In a real implementation, you would load the BFM data from HDF5 files
-    num_vertices_ = 53490;
-    num_triangles_ = 106466;
-    num_shape_components_ = 199;
+    std::ifstream ply_file(bfm_path);
+    if (!ply_file.is_open()) {
+        std::cerr << "Error: Cannot open BFM model file at " << bfm_path << std::endl;
+        return false;
+    }
+
+    std::string line;
+    bool in_header = true;
+    int vertex_count = 0;
+    int face_count = 0;
+    
+    // Parse PLY header
+    while (std::getline(ply_file, line) && in_header) {
+        if (line.find("element vertex") != std::string::npos) {
+            vertex_count = std::stoi(line.substr(line.find_last_of(" ") + 1));
+        } else if (line.find("element face") != std::string::npos) {
+            face_count = std::stoi(line.substr(line.find_last_of(" ") + 1));
+        } else if (line == "end_header") {
+            in_header = false;
+        }
+    }
+
+    if (vertex_count == 0) {
+        std::cerr << "Error: No vertices found in PLY file" << std::endl;
+        return false;
+    }
+
+    num_vertices_ = vertex_count;
+    num_triangles_ = face_count;
+    num_shape_components_ = 199;  // Standard BFM components
     num_color_components_ = 199;
 
-    // Initialize mean shape (3 * num_vertices)
+    // Initialize mean shape from PLY vertices
     mean_shape_ = Eigen::MatrixXd::Zero(3 * num_vertices_, 1);
+    mean_color_ = Eigen::MatrixXd::Zero(3 * num_vertices_, 1);
 
-    // Initialize mean color (3 * num_vertices)
-    mean_color_ = Eigen::MatrixXd::Ones(3 * num_vertices_, 1) * 0.5;
+    // Read vertices
+    for (int i = 0; i < num_vertices_; ++i) {
+        if (!std::getline(ply_file, line)) {
+            std::cerr << "Error: Unexpected end of file while reading vertices" << std::endl;
+            return false;
+        }
+        
+        std::istringstream iss(line);
+        float x, y, z, r, g, b;
+        if (iss >> x >> y >> z >> r >> g >> b) {
+            mean_shape_(3 * i + 0) = x;
+            mean_shape_(3 * i + 1) = y;
+            mean_shape_(3 * i + 2) = z;
+            mean_color_(3 * i + 0) = r / 255.0f;  // Normalize to [0,1]
+            mean_color_(3 * i + 1) = g / 255.0f;
+            mean_color_(3 * i + 2) = b / 255.0f;
+        }
+    }
 
-    // Initialize PCA components
-    shape_pca_ = Eigen::MatrixXd::Random(3 * num_vertices_, num_shape_components_);
-    color_pca_ = Eigen::MatrixXd::Random(3 * num_vertices_, num_color_components_);
+    // Initialize PCA components (dummy for now - would need actual BFM data)
+    shape_pca_ = Eigen::MatrixXd::Random(3 * num_vertices_, num_shape_components_) * 0.01;
+    color_pca_ = Eigen::MatrixXd::Random(3 * num_vertices_, num_color_components_) * 0.01;
 
     // Initialize variance
     shape_variance_ = Eigen::VectorXd::Ones(num_shape_components_);
     color_variance_ = Eigen::VectorXd::Ones(num_color_components_);
 
-    // Initialize triangles
-    triangles_ = Eigen::MatrixXi::Zero(num_triangles_, 3);
+    // Read triangles if present
+    if (num_triangles_ > 0) {
+        triangles_ = Eigen::MatrixXi::Zero(num_triangles_, 3);
+        for (int i = 0; i < num_triangles_; ++i) {
+            if (!std::getline(ply_file, line)) break;
+            
+            std::istringstream iss(line);
+            int count, v1, v2, v3;
+            if (iss >> count >> v1 >> v2 >> v3 && count == 3) {
+                triangles_(i, 0) = v1;
+                triangles_(i, 1) = v2;
+                triangles_(i, 2) = v3;
+            }
+        }
+    }
+
+    ply_file.close();
 
     std::cout << "Basel Face Model loaded successfully!" << std::endl;
     std::cout << "Vertices: " << num_vertices_ << ", Triangles: " << num_triangles_ << std::endl;
