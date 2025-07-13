@@ -117,24 +117,6 @@ if ! check_and_skip "opencv-4.8.0"; then
     popd
 fi
 
-# 5. GLFW3
-echo "=== Building GLFW3 ==="
-if ! check_and_skip "glfw-3.4"; then
-    curl -L https://github.com/glfw/glfw/archive/3.4.tar.gz -o 3.4.tar.gz
-    tar -xzf 3.4.tar.gz
-    pushd .
-    pushd .
-    cd glfw-3.4
-    mkdir build
-    cd build
-    cmake -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_X11=ON ..
-    sudo make -j$JOBS install
-    popd
-    cmake -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_X11=ON ..
-    sudo make -j$JOBS install
-    popd
-fi
-
 # 6. dlib
 echo "=== Building dlib ==="
 if ! check_and_skip "dlib-19.24"; then
@@ -169,18 +151,6 @@ if ! check_and_skip "hdf5-1.14.3"; then
     popd
 fi
 
-# 8. Cereal (header-only library)
-echo "=== Building Cereal ==="
-if ! check_and_skip "cereal"; then
-    git clone https://github.com/USCiLab/cereal.git
-    pushd .
-    cd cereal
-    mkdir build
-    cd build
-    cmake ..
-    make
-    popd
-fi
 
 echo ""
 echo "=== All libraries built successfully! ==="
