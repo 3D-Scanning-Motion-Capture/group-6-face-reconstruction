@@ -49,3 +49,36 @@ cmake ..
 cd ..
 mkdir build && cd build
 cmake ..
+cd src/face-reconstruction/
+mkdir build && cd build
+cmake ..
+make
+cd ..
+mkdir build && cd build
+cmake ..
+make
+cd ..
+mkdir build && cd build
+cmake ..
+make
+cd ..
+cd load-3dmm-landmarks/
+mkdir build && cd build
+cmake ..
+make
+./load_3dmm_landmarks 
+cd ..
+mkdir build && cd build
+cmake ..
+make
+./load_3dmm_landmarks 
+cd ..
+mkdir build && cd build
+cmake ..
+make
+./load_3dmm_landmarks 
+cd ..
+mkdir build && cd build
+cmake ..
+make
+./load_3dmm_landmarks 

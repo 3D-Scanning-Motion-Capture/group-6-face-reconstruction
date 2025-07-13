@@ -42,3 +42,7 @@ File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.w
   syscall: 'scandir',
   path: '/config/workspace/src/face-reconstruction/load-3dmm-landmarks'
 }
+[2025-07-13T05:43:32.750Z] error Server is not running.
+[2025-07-13T06:20:15.784Z] warn  Could not create socket at /config/data/code-server-ipc.sock
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda.js
+File not found: /app/code-server/lib/vscode/node_modules/vsda/rust/web/vsda_bg.wasm

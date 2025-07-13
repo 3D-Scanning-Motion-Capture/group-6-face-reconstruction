@@ -22,7 +22,7 @@ int main(int, char *[])
         std::cout << "=============================================" << std::endl;
         std::cout << "--------------setting up dataset-------------" << std::endl;
         ImageHandler ih;
-        std::string dataDir = "../data/aria_talebizadeh_eyeblink";
+        std::string dataDir = "../../../data/aria_talebizadeh_smile";
         if (ih.setDirectory(dataDir))
         {
             std::cout << "Loaded dataset at " << dataDir << std::endl;
@@ -56,7 +56,7 @@ int main(int, char *[])
         // Initialize Basel Face Model
         std::cout << "1. Initializing Basel Face Model..." << std::endl;
         BaselFaceModel face_model;
-        if (!face_model.loadModel("../data"))
+        if (!face_model.loadModel("../../../data"))
         {
             std::cerr << "Error: Could not load Basel Face Model from ../data" << std::endl;
             return -1;
@@ -106,7 +106,7 @@ int main(int, char *[])
         }
 
         // Get 3D landmarks from depth data for better alignment
-        std::cout << 5. Computing 3D landmark positions from depth data..." << std::endl;
+        std::cout << " 5. Computing 3D landmark positions from depth data..." << std::endl;
         pcl::PointCloud<pcl::PointXYZ>::Ptr landmark_3d_cloud(new pcl::PointCloud<pcl::PointXYZ>());
         if (ih.getLandmarkPointCloud(landmark_3d_cloud))
         {

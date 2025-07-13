@@ -136,3 +136,20 @@
 [16:47:16] [172.20.0.1][96c5d3b1][ManagementConnection] The client has reconnected.
 [05:22:45] [172.20.0.1][96c5d3b1][ManagementConnection] The client has reconnected.
 [05:22:45] [172.20.0.1][745b449d][ExtensionHostConnection] The client has reconnected.
+[2025-07-13T06:20:15.775Z] info  code-server 4.101.2 aff005e19626ac6802223713fa569e743c125725
+[2025-07-13T06:20:15.779Z] info  Using user-data-dir /config/data
+[2025-07-13T06:20:15.785Z] info  Using config file /config/.config/code-server/config.yaml
+[2025-07-13T06:20:15.785Z] info  HTTP server listening on http://0.0.0.0:8443/
+[2025-07-13T06:20:15.786Z] info    - Authentication is enabled
+[2025-07-13T06:20:15.786Z] info      - Using password from $PASSWORD
+[2025-07-13T06:20:15.786Z] info    - Not serving HTTPS
+[06:20:17] 
+
+
+
+
+[06:20:17] Extension host agent started.
+[06:20:18] [172.20.0.1][d2a2149e][ManagementConnection] New connection established.
+[06:20:18] ComputeTargetPlatform: linux-arm64
+[06:20:18] [172.20.0.1][a5bffaf9][ExtensionHostConnection] New connection established.
+[06:20:18] [172.20.0.1][a5bffaf9][ExtensionHostConnection] <732> Launched Extension Host Process.
