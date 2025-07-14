@@ -14,7 +14,9 @@ add_subdirectory(${LIBRARY_DIR}/dlib-19.24 dlib_build)
 find_package(Eigen3 REQUIRED)
 find_package(glog REQUIRED)
 find_package(Ceres REQUIRED)
-find_package(HDF5 REQUIRED)
+find_package(HDF5 REQUIRED COMPONENTS C CXX)
+
+find_package(nlohmann_json REQUIRED)
 
 add_definitions("-D_DISABLE_EXTENDED_ALIGNED_STORAGE")
 add_definitions("-DDLIB_NO_GUI_SUPPORT")
@@ -76,6 +78,13 @@ target_link_libraries(face-reconstruction
         ${PCL_LIBRARIES}
 )
 
+add_executable(landmark_extractor h5_landmark_extractor.cpp)
+
+target_link_libraries(landmark_extractor
+        ${HDF5_LIBRARIES}
+        Eigen3::Eigen
+        nlohmann_json::nlohmann_json
+)
 
 # Set compiler flags
 target_compile_options(face-reconstruction PRIVATE
