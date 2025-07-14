@@ -1,3 +1,5 @@
+#include "ImageHandler.h"
+
 #include <iostream>
 #include <chrono>
 #include <fstream>
@@ -14,31 +16,22 @@
 #include <pcl/point_types.h>
 #include <pcl/visualization/cloud_viewer.h>
 
-// dlib
-// #include <dlib/image_processing.h>
-// #include <dlib/image_io.h>
-// #include <dlib/image_processing/frontal_face_detector.h>
-// #include <dlib/image_processing/render_face_detections.h>
-// #include <dlib/image_io.h>
-// #include <dlib/opencv/cv_image.h>
-// #include <dlib/gui_widgets.h>
-
-// face_recon
-#include "ImageHandler.h"
-
 namespace fs = std::filesystem;
 
 void viewPointcloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud)
 {
     pcl::visualization::CloudViewer viewer("Simple Cloud Viewer");
     viewer.showCloud(cloud);
-    while (!viewer.wasStopped()) {}
+    while (!viewer.wasStopped())
+    {
+    }
 }
 
 int main()
 {
     ImageHandler ih;
     std::string rootDir = "../../../";
+    std::string outputDir = rootDir + "output/";
     ih.setDirectory(rootDir + "data/aria_talebizadeh_smile");
 
     if (ih.loadIntrinsics(rootDir + "data/aria_talebizadeh_smile/camera/c00_color_intrinsic.txt"))
@@ -47,29 +40,46 @@ int main()
         std::cout << "camera matrix:\n"
                   << ih.getCameraMatrix() << std::endl;
     }
-    
 
     // generate Pointcloude and save as sample_pc.ply
     pcl::PointCloud<pcl::PointXYZRGB>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
     ih.getColoredPointCloud(cloud);
 
-
     pcl::PointCloud<pcl::PointXYZ>::Ptr landmarkCloud(new pcl::PointCloud<pcl::PointXYZ>());
     ih.getLandmarkPointCloud(landmarkCloud);
 
+    cv::Mat color = ih.getCurrentColorFrame().clone();
+    cv::Mat textOverlay = ih.getCurrentColorFrame().clone();
 
-    if (pcl::io::savePLYFileBinary("sample_pc.ply", *landmarkCloud) == 0) {
-        std::cout << "sample_pc.ply" << std::endl;
-    } else {
-        std::cerr << "Failed to save colored point cloud!" << std::endl;
+    auto landmarks = ih.getCurrentLandmarks();
+    for (int i = 0; i < landmarks.size(); ++i)
+    {
+        if (landmarks[i].size() < 2)
+            continue; // skip invalid landmarks
+        int u = static_cast<int>(landmarks[i][0]);
+        int v = static_cast<int>(landmarks[i][1]);
+
+        if (u >= 0 && v >= 0 && u < color.cols && v < color.rows)
+        {
+            cv::circle(color, cv::Point(u, v), 3, cv::Scalar(0, 255, 0), -1);
+            cv::putText(textOverlay, std::to_string(i), cv::Point(u + 5, v + 5), cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0), 1);
+        }
     }
 
-    pcl::PointCloud<pcl::PointXYZRGB>::Ptr combined(new pcl::PointCloud<pcl::PointXYZRGB>);
-    ih.saveCombinedPointCloud(combined, true, 50, "combined_cloud.ply");
+        std::cout << "Number of current landmarks: " << ih.getCurrentLandmarks().size() << std::endl;
 
+        cv::imwrite(outputDir + "current_color_frame_with_landmarks.png", color);
+        cv::imwrite(outputDir + "current_color_frame_with_landmarks_text.png", textOverlay);
 
-    //cv::imwrite("../output/distorted.png", distorted);
-    //cv::imwrite("../output/undistorted.png", undistorted);
-}
+        if (pcl::io::savePLYFileBinary(outputDir + "landmark_pointcloud.ply", *landmarkCloud) == 0)
+        {
+            std::cout << "landmark_pointcloud.ply" << std::endl;
+        }
+        else
+        {
+            std::cerr << "Failed to save colored point cloud!" << std::endl;
+        }
 
-
+        pcl::PointCloud<pcl::PointXYZRGB>::Ptr combined(new pcl::PointCloud<pcl::PointXYZRGB>);
+        ih.saveCombinedPointCloud(combined, true, 50, outputDir + "point_cloud_with_landmarks.ply");
+    }

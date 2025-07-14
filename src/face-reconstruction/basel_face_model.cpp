@@ -3,11 +3,34 @@
 #include <fstream>
 #include <sstream>
 
+// PCL
+#include <pcl/common/io.h>
+#include <pcl/filters/extract_indices.h>
+#include <pcl/filters/passthrough.h>
+#include <pcl/point_cloud.h>
+#include <pcl/point_types.h>
+#include <pcl/PolygonMesh.h>
+#include <pcl/TextureMesh.h>
+
 BaselFaceModel::BaselFaceModel()
     : num_vertices_(0), num_triangles_(0), num_shape_components_(0), num_color_components_(0) {
 }
 
 BaselFaceModel::~BaselFaceModel() {
+}
+
+bool BaselFaceModel::loadMesh(const std::string& mesh_path)
+{
+    std::cout << "Loading mesh from: " << mesh_path << std::endl;
+    if (pcl::io::loadPLYFile(mesh_path, mesh_) != 0) {
+        std::cerr << "Error: Could not load mesh from " << mesh_path << std::endl;
+        return false;
+    }
+
+    num_vertices_ = mesh_.cloud.width * mesh_.cloud.height;
+    num_triangles_ = mesh_.polygons.size();
+
+    return true;
 }
 
 bool BaselFaceModel::loadModel(const std::string& data_dir) {
@@ -68,6 +91,8 @@ bool BaselFaceModel::loadModel(const std::string& data_dir) {
             mean_color_(3 * i + 2) = b / 255.0f;
         }
     }
+
+
 
     // Initialize PCA components (dummy for now - would need actual BFM data)
     shape_pca_ = Eigen::MatrixXd::Random(3 * num_vertices_, num_shape_components_) * 0.01;

@@ -4,6 +4,7 @@ app/**
 
 build/**
 data/**
+output/**
 src/Libs/**
 src/**/build/**
 /src/face-reconstruction/data/
