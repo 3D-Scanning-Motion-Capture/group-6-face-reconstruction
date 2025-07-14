@@ -299,6 +299,19 @@ cv::Vec3f ImageHandler::projectToCameraSpace(int u, int v, float z)
     return cv::Vec3f(camMat.at<float>(0), camMat.at<float>(1), camMat.at<float>(2));
 }
 
+cv::Point2f ImageHandler::projectToImageSpace(const cv::Vec3f& camCoord)
+{
+    if (std::isnan(camCoord[0]) || std::isnan(camCoord[1]) || std::isnan(camCoord[2]) || camCoord[2] <= 0) {
+        std::cout << "Invalid point in camera space: " << camCoord << std::endl;
+        return cv::Point2f(-1, -1); // Invalid point
+    }
+
+    float u = /* fx * */ camCoord[0] / camCoord[2] + cx;
+    float v = /* fy * */ camCoord[1] / camCoord[2] + cy;
+
+    return cv::Point2f(u, v);
+}
+
 
 bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth)
 {
@@ -492,4 +505,45 @@ bool ImageHandler::saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr
         std::cerr << "Failed to save point cloud to " << outputFilename << std::endl;
         return false;
     }
+}
+
+
+bool ImageHandler::renderMeshToImage(const pcl::PolygonMesh& mesh, cv::Mat& outputImage, const cv::Mat& sourceImage)
+{
+    int lines_drawn = 0;
+    for (const auto& poly : mesh.polygons)
+    {
+        if (poly.vertices.size() != 3) continue; // only render triangles
+        
+        pcl::PointCloud<pcl::PointXYZ> cloud;
+        pcl::fromPCLPointCloud2(mesh.cloud, cloud);
+
+        std::vector<cv::Point> pts2D;
+        for (int idx : poly.vertices)
+        {
+            Eigen::Vector3f pt(cloud[idx].x, cloud[idx].y, cloud[idx].z);
+            std::cout << "Vertex: " << pt.transpose() << std::endl;
+            cv::Point projected = projectToImageSpace(cv::Vec3f(pt[0], pt[1], pt[2] + 10));
+            std:: cout << "Projected vertex: " << projected << std::endl;
+            if (projected.x < 0 || projected.x >= outputImage.cols || projected.y < 0 || projected.y >= outputImage.rows)
+            {
+                continue;
+            }
+            pts2D.push_back(projected);
+        }
+
+        if (pts2D.size() == 3)
+        {
+            lines_drawn++;
+            const cv::Point* pts[1] = { pts2D.data() };
+            int npts[] = { 3 };
+            cv::polylines(outputImage, pts, npts, 1, true, cv::Scalar(0, 255, 0), 1);
+            // You can also use fillPoly if you want filled faces
+        } else 
+        {
+            std::cerr << " == Skipping polygon with " << pts2D.size() << " vertices, expected 3." << std::endl;
+        }
+        std::cout << "Lines drawn so far: " << lines_drawn << std::endl;
+    }
+    return true;
 }
