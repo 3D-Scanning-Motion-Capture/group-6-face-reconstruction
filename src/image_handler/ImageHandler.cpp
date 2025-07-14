@@ -436,6 +436,28 @@ bool ImageHandler::getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& la
 }
 
 
+bool ImageHandler::getLandmarkAsEigenVectors(std::vector<Eigen::Vector3f>* outputPoints)
+{
+    if (!outputPoints) {
+        return false; // null pointer check
+    }
+
+    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+
+    if (!getLandmarkPointCloud(cloud)) {
+        return false;
+    }
+
+    outputPoints->clear();
+    outputPoints->reserve(cloud->size());
+
+    for (const auto& pt : cloud->points) {
+        outputPoints->emplace_back(pt.x, pt.y, pt.z);
+    }
+
+    return true;
+}
+
 
 
 bool ImageHandler::saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& combinedCloud,

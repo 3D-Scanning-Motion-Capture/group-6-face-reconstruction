@@ -41,6 +41,7 @@ class ImageHandler
         std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
         bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
         bool getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud);
+        bool getLandmarkAsEigenVectors(std::vector<Eigen::Vector3f>* outputPoints);
         cv::Vec3f projectToCameraSpace(int u, int v, float z);
         std::vector<std::vector<int64_t>> loadNpy(std::string path);
         std::vector<std::vector<int64_t>> extract_68_from_98_rows(const std::vector<std::vector<int64_t>>& landmarks_98_vec);
