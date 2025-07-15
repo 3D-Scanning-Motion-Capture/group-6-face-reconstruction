@@ -4,6 +4,7 @@ project(face-reconstruction)
 
 # Options
 set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Set library directory
 set(LIBRARY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../Libs)
@@ -54,14 +55,17 @@ set(SOURCES
         ../image_handler/ImageHandler.cpp
         ../image_handler/cnpy.cpp
         procrustes.cpp
+        H5Handler.cpp
 )
-
+        
 # Header files
 set(HEADERS
         basel_face_model.h
         ../image_handler/ImageHandler.h
         procrustes.h
         Eigen.h
+        # h5_landmark_extractor.h
+        H5Handler.h
 )
 
 # Create executable
@@ -78,13 +82,13 @@ target_link_libraries(face-reconstruction
         ${PCL_LIBRARIES}
 )
 
-add_executable(landmark_extractor h5_landmark_extractor.cpp)
+# add_executable(landmark_extractor h5_landmark_extractor.cpp)
 
-target_link_libraries(landmark_extractor
-        ${HDF5_LIBRARIES}
-        Eigen3::Eigen
-        nlohmann_json::nlohmann_json
-)
+# target_link_libraries(landmark_extractor
+#         ${HDF5_LIBRARIES}
+#         Eigen3::Eigen
+#         nlohmann_json::nlohmann_json
+# )
 
 # Set compiler flags
 target_compile_options(face-reconstruction PRIVATE

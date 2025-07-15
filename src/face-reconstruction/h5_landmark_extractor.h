@@ -35,10 +35,31 @@ g++ -std=c++17 h5_landmark_extractor.cpp -o h5_landmark_extractor
 
 using namespace H5;
 using json = nlohmann::json;
-using Eigen::Vector3d;
+using Eigen::Vector3f;
+
+
+bool write_landmarks_to_file(const std::string &filename, const std::vector<Vector3f> &landmarks, const std::vector<std::string> &ids, const std::vector<int> &indices)
+{
+
+    if (landmarks.size() != ids.size() || landmarks.size() != indices.size())
+    {
+        std::cerr << "Error: Mismatched sizes in write_landmarks_to_file." << std::endl;
+        return false;
+    }
+
+    std::ofstream out(filename);
+
+    for (size_t i = 0; i < landmarks.size(); ++i)
+    {
+        out << landmarks[i](0) << ", " << landmarks[i](1) << ", " << landmarks[i](2) << std::endl;
+    }
+
+    out.close();
+    return true;
+}
 
 // Extract landmarks, names, and matched vertex indices
-std::tuple<std::vector<Vector3d>, std::vector<std::string>, std::vector<int>>
+std::tuple<std::vector<Vector3f>, std::vector<std::string>, std::vector<int>>
 extract_landmarks_with_vertices(const std::string &h5file, const std::string &output_txt_file)
 {
     // Load vertices from shape/representer/points (3 x N → transpose to N x 3)
@@ -49,10 +70,10 @@ extract_landmarks_with_vertices(const std::string &h5file, const std::string &ou
     std::vector<double> raw(dims[0] * dims[1]);
     vds.read(raw.data(), PredType::NATIVE_DOUBLE);
 
-    std::vector<Vector3d> vertices(dims[1]);
+    std::vector<Vector3f> vertices(dims[1]);
     for (size_t i = 0; i < dims[1]; ++i)
     {
-        vertices[i] = Vector3d(
+        vertices[i] = Vector3f(
             raw[i],
             raw[i + dims[1]],
             raw[i + 2 * dims[1]]);
@@ -68,7 +89,7 @@ extract_landmarks_with_vertices(const std::string &h5file, const std::string &ou
     std::string jsonText(buffer.data());
     json j = json::parse(jsonText);
 
-    std::vector<Vector3d> landmark_points;
+    std::vector<Vector3f> landmark_points;
     std::vector<std::string> landmark_ids;
     std::vector<int> matched_indices;
     std::set<int> used;
@@ -78,7 +99,7 @@ extract_landmarks_with_vertices(const std::string &h5file, const std::string &ou
 
     for (size_t i = 0; i < j.size(); ++i)
     {
-        Vector3d pt(
+        Vector3f pt(
             j[i]["coordinates"][0],
             j[i]["coordinates"][1],
             j[i]["coordinates"][2]);
@@ -222,40 +243,42 @@ int map_dlib_to_h5(int dlib_index)
     }
 }
 
-// 🔧 Minimal main() that verifies the output
-int main()
-{
-    std::string rootDir = "../../../";
-    std::string dataDir = rootDir + "data/";
-    std::string outputDir = rootDir + "output/";
+// // 🔧 Minimal main() that verifies the output
+// int main()
+// {
+//     std::string rootDir = "../../../";
+//     std::string dataDir = rootDir + "data/";
+//     std::string outputDir = rootDir + "output/";
 
-    std::string h5file = dataDir + "model2019_bfm.h5";
-    std::string outFile = outputDir + "landmark_map_export.txt";
+//     std::string h5file = dataDir + "model2019_bfm.h5";
+//     std::string outFile = outputDir + "landmark_map_export.txt";
 
-    try
-    {
-        auto [points, ids, indices] = extract_landmarks_with_vertices(h5file, outFile);
+//     try
+//     {
+//         auto [points, ids, indices] = extract_landmarks_with_vertices(h5file, outFile);
 
-        std::cout << "Extracted " << ids.size() << " landmarks from " << h5file << "\n";
+//         std::cout << "Extracted " << ids.size() << " landmarks from " << h5file << "\n";
 
-        if (points.size() != ids.size() || ids.size() != indices.size())
-        {
-            std::cerr << "Mismatched list sizes — extraction inconsistency.\n";
-            return 1;
-        }
+//         std::cout << outFile << std::endl;
 
-        for (size_t i = 0; i < std::min<size_t>(5, ids.size()); ++i)
-        {
-            const auto &pt = points[i];
-            std::cout << "  " << i << " : vertex " << indices[i] << " : " << ids[i]
-                      << " : [" << pt(0) << ", " << pt(1) << ", " << pt(2) << "]\n";
-        }
-    }
-    catch (const std::exception &ex)
-    {
-        std::cerr << "Error: " << ex.what() << "\n";
-        return 1;
-    }
+//         if (points.size() != ids.size() || ids.size() != indices.size())
+//         {
+//             std::cerr << "Mismatched list sizes — extraction inconsistency.\n";
+//             return 1;
+//         }
 
-    return 0;
-}
+//         for (size_t i = 0; i < std::min<size_t>(5, ids.size()); ++i)
+//         {
+//             const auto &pt = points[i];
+//             std::cout << "  " << i << " : vertex " << indices[i] << " : " << ids[i]
+//                       << " : [" << pt(0) << ", " << pt(1) << ", " << pt(2) << "]\n";
+//         }
+//     }
+//     catch (const std::exception &ex)
+//     {
+//         std::cerr << "Error: " << ex.what() << "\n";
+//         return 1;
+//     }
+
+//     return 0;
+// }

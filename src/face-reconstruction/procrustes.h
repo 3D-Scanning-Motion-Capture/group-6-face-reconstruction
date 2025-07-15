@@ -6,7 +6,36 @@ class Procrustes
 {
 public:
     static MatrixXf getMatrixFromVectors(std::vector<Vector3f> points);
-    static Eigen::Affine3f getTransformation(const std::vector<Vector3f> &sourcePoints, const std::vector<Vector3f> &targetPoints);
-    static Eigen::Affine3f getTransformationFromMat(const MatrixXf &X, const MatrixXf &Y);
+    static bool getTransformation(const std::vector<Vector3f> &sourcePoints, const std::vector<Vector3f> &targetPoints, Eigen::Affine3f &transformation);
+    static bool getTransformationFromMat(const MatrixXf &X, const MatrixXf &Y, Eigen::Affine3f &transformation);
+
+    template <
+        typename DerivedX,
+        typename DerivedY,
+        typename Scalar,
+        typename DerivedR,
+        typename DerivedT>
+
+    bool procrustesIgl(
+        const Eigen::MatrixBase<DerivedX> &X,
+        const Eigen::MatrixBase<DerivedY> &Y,
+        const bool includeScaling,
+        const bool includeReflections,
+        Scalar &scale,
+        Eigen::PlainObjectBase<DerivedR> &R,
+        Eigen::PlainObjectBase<DerivedT> &t);
+
+    template <
+        typename DerivedX,
+        typename DerivedY,
+        typename Scalar,
+        typename DerivedR,
+        typename DerivedT>
+    bool Procrustes::procrustesIgl(
+        const Eigen::MatrixBase<DerivedX> &X,
+        const Eigen::MatrixBase<DerivedY> &Y,
+        const bool includeScaling,
+        const bool includeReflections,
+        Eigen::Affine3f &transformation);
     // static MatrixXf transformPoints(MatrixXf& points, const Eigen::Affine3f& transformation);
 };
