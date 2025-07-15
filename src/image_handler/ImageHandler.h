@@ -18,6 +18,7 @@ class ImageHandler
     public:
 
         static bool getImageList(std::string path, std::vector<std::string>& imagePaths);
+        static bool pointcloudFromVector(const std::vector<Eigen::Vector3f>& points, pcl::PointCloud<pcl::PointXYZ>::Ptr& cloud);
 
         bool nextFrame();
         bool loadIntrinsics(std::string path);
@@ -41,6 +42,7 @@ class ImageHandler
         std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
         bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
         bool getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud);
+        bool getLandmarksAsEigenVectors(std::vector<Eigen::Vector3f>* outputPoints);
         cv::Vec3f projectToCameraSpace(int u, int v, float z);
         cv::Point2f projectToImageSpace(const cv::Vec3f& camCoord);
         std::vector<std::vector<int64_t>> loadNpy(std::string path);

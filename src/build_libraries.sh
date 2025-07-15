@@ -185,7 +185,13 @@ if ! check_and_skip "hdf5-1.14.3"; then
     cd hdf5-1.14.3
     mkdir build
     cd build
-    cmake ..
+    cmake .. \
+    -DCMAKE_INSTALL_PREFIX=/your/install/path \
+    -DHDF5_BUILD_CPP_LIB=ON \
+    -DHDF5_BUILD_HL_LIB=ON \
+    -DHDF5_ENABLE_Z_LIB_SUPPORT=ON \
+    -DHDF5_ENABLE_THREADSAFE=OFF \
+    -DBUILD_TESTING=OFF
     sudo make -j$JOBS install
     popd
 fi
@@ -200,6 +206,19 @@ if ! check_and_skip "cereal"; then
     cd build
     cmake ..
     make
+    popd
+fi
+
+# 8. Cereal (header-only library)
+echo "=== Building nlohmann/json ==="
+if ! check_and_skip "json"; then
+    git clone https://github.com/nlohmann/json.git
+    pushd .
+    cd json
+    mkdir build
+    cd build
+    cmake ..
+    sudo make -j$JOBS install
     popd
 fi
 

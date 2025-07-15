@@ -118,7 +118,8 @@ std::vector<std::vector<int64_t>> ImageHandler::loadNpy(std::string path) {
         }
     }
 
-    return extract_68_from_98_rows(landmarks);
+    // return extract_68_from_98_rows(landmarks);
+    return landmarks;
 }
 
 
@@ -446,6 +447,55 @@ bool ImageHandler::getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& la
     landmarkCloud->is_dense = false;
 
     return !landmarkCloud->empty();
+}
+
+
+bool ImageHandler::getLandmarksAsEigenVectors(std::vector<Eigen::Vector3f>* outputPoints)
+{
+    if (!outputPoints) {
+        return false; // null pointer check
+    }
+
+    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+
+    if (!getLandmarkPointCloud(cloud)) {
+        return false;
+    }
+
+    outputPoints->clear();
+    outputPoints->reserve(cloud->size());
+
+    for (const auto& pt : cloud->points) {
+        outputPoints->emplace_back(pt.x, pt.y, pt.z);
+    }
+
+    return true;
+}
+
+
+bool ImageHandler::pointcloudFromVector(const std::vector<Eigen::Vector3f>& points, pcl::PointCloud<pcl::PointXYZ>::Ptr& cloud)
+{
+    if (points.empty()) {
+        std::cerr << "Error: No points provided for point cloud." << std::endl;
+        return false;
+    }
+
+    cloud->clear();
+    cloud->reserve(points.size());
+
+    for (const auto& pt : points) {
+        pcl::PointXYZ p;
+        p.x = pt(0);
+        p.y = pt(1);
+        p.z = pt(2);
+        cloud->points.push_back(p);
+    }
+
+    cloud->width = static_cast<uint32_t>(cloud->points.size());
+    cloud->height = 1;
+    cloud->is_dense = false;
+
+    return true;
 }
 
 

@@ -1,9 +1,17 @@
 #include <iostream>
 #include <opencv2/opencv.hpp>
+#include <filesystem>
+
 #include "basel_face_model.h"
 #include "procrustes.h"
 #include "Eigen.h"
 #include "../image_handler/ImageHandler.h"
+// #include "h5_landmark_extractor.h"
+#include "H5Handler.h"
+
+#include <pcl/common/transforms.h>
+
+namespace fs = std::filesystem;
 
 // Camera intrinsics structure
 struct CameraIntrinsics
@@ -18,20 +26,24 @@ int main(int, char *[])
     std::cout << "3D Face Reconstruction using Basel Face Model" << std::endl;
     std::cout << "=============================================" << std::endl;
 
+    std::cout << fs::current_path() << std::endl;
+
     try
     {
         std::cout << "=============================================" << std::endl;
         std::cout << "--------------setting up dataset-------------" << std::endl;
         ImageHandler ih;
-        std::string dataDir = "../../../data/";
-        std::string outputDir = "../../../output/";
-        std::string datasetDir = dataDir + "aria_talebizadeh_smile";
+        std::string rootDir = "../../../";
+        std::string dataDir = rootDir + "/data/";
+        std::string outputDir = rootDir + "/output/";
+        std::string datasetDir = dataDir + "/aria_talebizadeh_smile";
         if (ih.setDirectory(datasetDir))
         {
             std::cout << "Loaded dataset at " << datasetDir << std::endl;
             std::cout << "Found " << ih.getColorPaths().size() << " color images." << std::endl;
             std::cout << "Found " << ih.getDepthPaths().size() << " depth images." << std::endl;
         }
+        if (ih.loadIntrinsics(datasetDir + "/camera/c00_color_intrinsic.txt"))
         if (ih.loadIntrinsics(datasetDir + "/camera/c00_color_intrinsic.txt"))
         {
             std::cout << "Loaded camera intrinsics:" << std::endl;
@@ -120,20 +132,142 @@ int main(int, char *[])
         }
 
         // Get 3D landmarks from depth data for better alignment
-        std::cout << "=== 5. Computing 3D landmark positions from depth data ===" << std::endl;
-        pcl::PointCloud<pcl::PointXYZ>::Ptr landmark_3d_cloud(new pcl::PointCloud<pcl::PointXYZ>());
-        if (ih.getLandmarkPointCloud(landmark_3d_cloud))
+        std::cout << " 5. Computing 3D landmark positions from depth data..." << std::endl;
+
+        std::vector<Eigen::Vector3f> rawDatasetLandmarks;
+        if (!ih.getLandmarksAsEigenVectors(&rawDatasetLandmarks))
         {
-            std::cout << "Successfully computed " << landmark_3d_cloud->size() << " 3D landmark points" << std::endl;
+            std::cerr << "Error: Could not convert 3D landmarks to Eigen vectors" << std::endl;
+            return -1;
+        }
+        std::cout << "Found " << rawDatasetLandmarks.size() << " 3D landmarks" << std::endl;
+
+        std::cout << "6. Performing rigid alignment..." << std::endl;
+        Procrustes procrustes;
+
+        std::cout << "rawDatasetLandmarks size: " << rawDatasetLandmarks.size() << std::endl;
+
+        float scale = 1.0f; // Default scale
+        float roll = 0.0f, pitch = 0.0f, yaw = 0.0f;
+        float tx = 0.0f, ty = 0.0f, tz = 0.0f;
+        Eigen::Affine3f initialTransform = Eigen::Affine3f::Identity();
+        initialTransform.translation() << tx, ty, tz;
+        initialTransform.rotate(Eigen::AngleAxisf(roll, Eigen::Vector3f::UnitX()));
+        initialTransform.rotate(Eigen::AngleAxisf(pitch, Eigen::Vector3f::UnitY()));
+        initialTransform.rotate(Eigen::AngleAxisf(yaw, Eigen::Vector3f::UnitZ()));
+        initialTransform.scale(scale);
+
+        std::cout << "Initial transformation: \n"
+                  << initialTransform.matrix() << std::endl;
+
+        // Transfrom matrix
+        // transformedMatrix = initialTransform * transformedMatrix;
+
+        // std::cout << "Transformed model landmarks matrix: \n" << transformedMatrix << std::endl;
+
+        
+        std::string h5file = dataDir + "/model2019_bfm.h5";
+        std::string mapFile = outputDir + "/landmark_map_export.txt";
+        std::string outFile = outputDir + "/landmarks.txt";
+        
+        H5Handler h5Handler;
+        if (!h5Handler.initModel(h5file))
+        {
+            std::cerr << "Error: Could not initialize H5 model" << std::endl;
+            return -1;
+        }
+        std::cout << "Initialized H5 model successfully." << std::endl;
+
+        auto [rawModelPoints, ids, indices] = h5Handler.extract_landmarks_with_vertices(h5file);
+        pcl::PointCloud<pcl::PointXYZ>::Ptr modelLandmarkCloud(new pcl::PointCloud<pcl::PointXYZ>);
+        int count = 0;
+        for (const auto &pt : rawModelPoints)
+        {
+            pcl::PointXYZ p;
+            p.x = pt(0);
+            p.y = pt(1);
+            p.z = pt(2);
+            modelLandmarkCloud->points.push_back(p);
+            count++;
+        }
+
+        std::string modelPointcloudFile = outputDir + "/model_landmarks.ply";
+        std::cout << "Added " << count << " model landmarks to point cloud." << std::endl;
+        if (pcl::io::savePLYFileBinary(modelPointcloudFile, *modelLandmarkCloud) == 0)
+        {
+            std::cout << "Saved point cloud to " << modelPointcloudFile << std::endl;
         }
         else
         {
-            std::cout << "Warning: Could not compute 3D landmarks from depth, using 2D only" << std::endl;
+            std::cerr << "Failed to save point cloud to " << modelPointcloudFile << std::endl;
+            return false;
         }
 
-        // Align the Basel Face Model to the target image using Procrustes analysis
-        std::cout << "=== 6. Aligning Basel Face Model to target image using Procrustes analysis ===" << std::endl;
-        Procrustes procrustes;
+        // H5Handler::write_landmarks_to_file(outFile, rawModelPoints, ids, indices);
+
+        std::cout << "Saved landmarks to " << outFile << std::endl;
+
+        std::vector<Vector3f> image_landmarks;
+        std::vector<Vector3f> basel_landmarks;
+        for (size_t i = 0; i < 98; ++i)
+        {
+            int h5_idx = H5Handler::map_dlib_to_h5(i);
+            if (h5_idx >= 0 && h5_idx < rawModelPoints.size())
+            {
+                image_landmarks.push_back(rawDatasetLandmarks[i]);
+                basel_landmarks.push_back(rawModelPoints[h5_idx]);
+            }
+        }
+
+        std::cout << "Image landmarks size: " << image_landmarks.size() << std::endl;
+        std::cout << "Basel landmarks size: " << basel_landmarks.size() << std::endl;
+
+        Eigen::Affine3f transformation;
+        if (!procrustes.getTransformation(basel_landmarks, image_landmarks, transformation))
+        {
+            std::cerr << "Error: Could not compute Procrustes transformation" << std::endl;
+            return -1;
+        }
+
+        std::cout << "Computed Procrustes transformation: \n"
+                  << transformation.matrix() << std::endl;
+
+        // Transform the model landmarks
+        std::vector<Vector3f> transformedModelPoints;
+        for (const auto &pt : basel_landmarks)
+        {
+            transformedModelPoints.push_back(transformation * pt);
+        }
+        
+        // for (size_t i = 0; i < transformedModelPoints.size(); ++i)
+        // {
+        //     std::cout << "Difference for landmark before: " << i << ": "
+        //               << (basel_landmarks[i] - image_landmarks[i]).norm() << std::endl;
+        //     std::cout << "Difference for landmark after:  " << i << ": "
+        //               << (transformedModelPoints[i] - image_landmarks[i]).norm() << std::endl;
+        // }
+
+        pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselLandmarkCloud(new pcl::PointCloud<pcl::PointXYZ>);
+        ImageHandler::pointcloudFromVector(transformedModelPoints, transformedBaselLandmarkCloud);
+        pcl::io::savePLYFileBinary(outputDir + "/basel_landmarks_transformed.ply", *transformedBaselLandmarkCloud);
+
+        pcl::PointCloud<pcl::PointXYZ>::Ptr imageLandmarkCloud(new pcl::PointCloud<pcl::PointXYZ>);
+        ImageHandler::pointcloudFromVector(image_landmarks, imageLandmarkCloud);
+        pcl::io::savePLYFileBinary(outputDir + "/image_landmarks.ply", *imageLandmarkCloud);
+
+        pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud1(new pcl::PointCloud<pcl::PointXYZRGB>());
+        pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud2(new pcl::PointCloud<pcl::PointXYZRGB>());
+        
+        ih.getColoredPointCloud(colorCloud1);
+        ih.getColoredPointCloud(colorCloud2);
+        ih.saveCombinedPointCloud(colorCloud1, true, transformedModelPoints.size(), outputDir + "/transformed_combined_cloud.ply");
+        ih.saveCombinedPointCloud(colorCloud2, false, transformedModelPoints.size(), outputDir + "/not_transformed_combined_cloud.ply");
+        
+        pcl::io::savePLYFileBinary(outputDir + "/h5_points.ply", *h5Handler.getPoints());
+        pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselFacePointcloud(new pcl::PointCloud<pcl::PointXYZ>());
+        pcl::transformPointCloud(*h5Handler.getPoints(), *transformedBaselFacePointcloud, transformation);
+        pcl::io::savePLYFileBinary(outputDir + "/h5_points_transformed.ply", *transformedBaselFacePointcloud);
+
 
         // Initialize optimization parameters
         std::cout << "=== 6. Initializing optimization parameters ===" << std::endl;
