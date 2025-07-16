@@ -12,6 +12,15 @@ set(LIBRARY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../Libs)
 # Add dlib from source
 add_subdirectory(${LIBRARY_DIR}/dlib-19.24 dlib_build)
 
+include(FetchContent)
+FetchContent_Declare(
+    libigl
+    GIT_REPOSITORY https://github.com/libigl/libigl.git
+    GIT_TAG v2.5.0
+)
+FetchContent_MakeAvailable(libigl)
+
+
 find_package(Eigen3 REQUIRED)
 find_package(glog REQUIRED)
 find_package(Ceres REQUIRED)
@@ -25,6 +34,7 @@ add_definitions("-DDLIB_NO_GUI_SUPPORT")
 # For image and pointcloud processing
 find_package(OpenCV REQUIRED)
 find_package(PCL REQUIRED) # if this fails, install pcl with "sudo apt install libpcl-dev"
+
 
 # Configure GLFW options
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
@@ -80,6 +90,7 @@ target_link_libraries(face-reconstruction
         dlib::dlib
         ${HDF5_LIBRARIES}
         ${PCL_LIBRARIES}
+        igl::core
 )
 
 # add_executable(landmark_extractor h5_landmark_extractor.cpp)

@@ -209,7 +209,7 @@ if ! check_and_skip "cereal"; then
     popd
 fi
 
-# 8. Cereal (header-only library)
+# 8. nlohmann/json
 echo "=== Building nlohmann/json ==="
 if ! check_and_skip "json"; then
     git clone https://github.com/nlohmann/json.git
@@ -221,6 +221,23 @@ if ! check_and_skip "json"; then
     sudo make -j$JOBS install
     popd
 fi
+
+# 8. nlohmann/json
+echo "=== Getting libigl (header-only library) ==="
+if ! check_and_skip "libigl"; then
+    git clone https://github.com/libigl/libigl.git
+    # pushd .
+    # cd libigl
+    # mkdir build
+    # cd build
+    # cmake .. \
+    # -DCMAKE_BUILD_TYPE=Release \
+    # -DLIBIGL_USE_STATIC_LIBRARY=ON 
+    # # -DCMAKE_INSTALL_PREFIX=/path/to/custom/installation
+    # sudo make -j$JOBS install
+    # popd
+fi
+
 
 # if [ "$BUILD_INSIDE_DOCKER" = true ]; then
 #     cd ..

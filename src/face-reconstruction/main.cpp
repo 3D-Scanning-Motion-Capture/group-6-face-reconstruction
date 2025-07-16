@@ -8,6 +8,7 @@
 #include "../image_handler/ImageHandler.h"
 // #include "h5_landmark_extractor.h"
 #include "H5Handler.h"
+#include <igl/procrustes.h>
 
 #include <pcl/common/transforms.h>
 
@@ -222,8 +223,12 @@ int main(int, char *[])
         std::cout << "Image landmarks size: " << image_landmarks.size() << std::endl;
         std::cout << "Basel landmarks size: " << basel_landmarks.size() << std::endl;
 
+        Eigen::MatrixXf image_landmark_matrix = Procrustes::getMatrixFromVectors(image_landmarks);
+        Eigen::MatrixXf basel_landmark_matrix = Procrustes::getMatrixFromVectors(basel_landmarks);
+
         Eigen::Affine3f transformation;
-        if (!procrustes.getTransformation(basel_landmarks, image_landmarks, transformation))
+        // if (!procrustes.getTransformation(basel_landmarks, image_landmarks, transformation))
+        if (!procrustes.procrustesIgl(basel_landmark_matrix, image_landmark_matrix, true, true, transformation))
         {
             std::cerr << "Error: Could not compute Procrustes transformation" << std::endl;
             return -1;
