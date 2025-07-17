@@ -13,143 +13,104 @@ def coords_from_file(filename, width=512, height=512):
     return landmarks
 
 
-def draw_landmarks_wlfw(img, landmarks):
+def draw_landmarks_with_indices(img, landmarks):
     for i, (x, y) in enumerate(landmarks):
         cv.circle(img, (int(x), int(y)), 2, (0, 0, 255), -1)
         cv.putText(img, f"{i+1}", (int(x), int(y)), cv.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv.LINE_AA)
 
-    # Jaw
-    for i in range(0, 32):
-        if i < len(landmarks) - 1:
+
+def draw_line(img, landmarks):
+    for i in range(len(landmarks)-1):
             cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
 
-    # Left eyebrow
-    for i in range(33, 41):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
+def draw_loop(img, landmarks):
+    draw_line(img, landmarks)
+    cv.line(img, (int(landmarks[0][0]), int(landmarks[0][1])), (int(landmarks[-1][0]), int(landmarks[-1][1])), (0, 255, 0), 2)
 
-    cv.line(img, (int(landmarks[41][0]), int(landmarks[41][1])), (int(landmarks[33][0]), int(landmarks[33][1])), (0, 255, 0), 2)
 
-    # Right eyebrow
-    for i in range(43, 50):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    
-    cv.line(img, (int(landmarks[50][0]), int(landmarks[50][1])), (int(landmarks[43][0]), int(landmarks[43][1])), (0, 255, 0), 2)
-    
-    # Nose
-    for i in range(51, 59):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    
-    cv.line(img, (int(landmarks[59][0]), int(landmarks[59][1])), (int(landmarks[54][0]), int(landmarks[54][1])), (0, 255, 0), 2)
-    
-    # Left eye
-    for i in range(60, 67):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
 
-    cv.line(img, (int(landmarks[67][0]), int(landmarks[67][1])), (int(landmarks[60][0]), int(landmarks[60][1])), (0, 255, 0), 2)
+def draw_landmarks_wlfw(img, landmarks):
 
-    # Right eye
-    for i in range(68, 75):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-
-    cv.line(img, (int(landmarks[75][0]), int(landmarks[75][1])), (int(landmarks[68][0]), int(landmarks[68][1])), (0, 255, 0), 2)
-
-    # Mouth outer
-    for i in range(76, 87):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-
-    cv.line(img, (int(landmarks[87][0]), int(landmarks[87][1])), (int(landmarks[76][0]), int(landmarks[76][1])), (0, 255, 0), 2)
-
-    # Mouth inner 
-    for i in range(88, 95):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-            
-    cv.line(img, (int(landmarks[95][0]), int(landmarks[95][1])), (int(landmarks[88][0]), int(landmarks[88][1])), (0, 255, 0), 2)
-    
-    # Center left eye
-    cv.circle(img, (int(landmarks[96][0]), int(landmarks[96][1])), 2, (255, 0, 0), -1)
-    
-    # Center righht eye
-    cv.circle(img, (int(landmarks[97][0]), int(landmarks[97][1])), 2, (255, 0, 0), -1)
+    draw_landmarks_with_indices(img, landmarks)
+    draw_line(img, landmarks[:33]) # Jaw
+    draw_loop(img, landmarks[33:41]) # Left eyebrow
+    draw_loop(img, landmarks[43:50]) # Right eyebrow
+    draw_line(img, landmarks[51:55]) # Nose bridge
+    draw_loop(img, landmarks[54:60]) # Nose tip
+    draw_loop(img, landmarks[60:67]) # Left eye
+    draw_loop(img, landmarks[68:75]) # Right eye
+    draw_loop(img, landmarks[76:87]) # Mouth outer
+    draw_loop(img, landmarks[88:95]) # Mouth inner
+    cv.circle(img, (int(landmarks[96][0]), int(landmarks[96][1])), 2, (255, 0, 0), -1) # Center left eye
+    cv.circle(img, (int(landmarks[97][0]), int(landmarks[97][1])), 2, (255, 0, 0), -1) # Center right eye
 
 
 def draw_landmarks_w300(img, landmarks):
-    for i, (x, y) in enumerate(landmarks):
-        cv.circle(img, (int(x), int(y)), 2, (0, 0, 255), -1)
-        cv.putText(img, f"{i+1}", (int(x), int(y)), cv.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv.LINE_AA)
-    
-    # Jaw
-    for i in range(0, 16):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    
-    # Left eyebrow  
-    for i in range(17, 21):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-            
-    # Right eyebrow  
-    for i in range(22, 26):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-            
-    # Nose  
-    for i in range(27, 35):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    cv.line(img, (int(landmarks[35][0]), int(landmarks[35][1])), (int(landmarks[30][0]), int(landmarks[30][1])), (0, 255, 0), 2)
-    
-    # Left eye
-    for i in range(36, 41):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    cv.line(img, (int(landmarks[41][0]), int(landmarks[41][1])), (int(landmarks[36][0]), int(landmarks[36][1])), (0, 255, 0), 2)
-    
-    # Right eye
-    for i in range(42, 47):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    cv.line(img, (int(landmarks[47][0]), int(landmarks[47][1])), (int(landmarks[42][0]), int(landmarks[42][1])), (0, 255, 0), 2)
-         
-    # Mouth outer   
-    for i in range(48, 59):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    cv.line(img, (int(landmarks[59][0]), int(landmarks[59][1])), (int(landmarks[48][0]), int(landmarks[48][1])), (0, 255, 0), 2)
 
-    # Mouth inner
-    for i in range(60, 67):
-        if i < len(landmarks) - 1:
-            cv.line(img, (int(landmarks[i][0]), int(landmarks[i][1])), (int(landmarks[i+1][0]), int(landmarks[i+1][1])), (0, 255, 0), 2)
-    cv.line(img, (int(landmarks[67][0]), int(landmarks[67][1])), (int(landmarks[60][0]), int(landmarks[60][1])), (0, 255, 0), 2)
-            
+    draw_landmarks_with_indices(img, landmarks)
+    draw_line(img, landmarks[:17]) # Jaw
+    draw_line(img, landmarks[17:22]) # Left eyebrow
+    draw_line(img, landmarks[22:27]) # Right eyebrow
+    draw_line(img, landmarks[27:31]) # Nose bridge
+    draw_loop(img, landmarks[30:36]) # Nose tip
+    draw_loop(img, landmarks[36:42]) # Left eye
+    draw_loop(img, landmarks[42:48]) # Right eye
+    draw_loop(img, landmarks[48:60]) # Mouth outer
+    draw_loop(img, landmarks[60:68]) # Mouth inner
+    
 
+def draw_filtered_landmarks(img, landmarks):
+    draw_landmarks_with_indices(img, landmarks)
+    draw_loop(img, landmarks[:12])  # Outer mouth   : 12
+    draw_line(img, landmarks[12:16])  # Nose bridge : 4
+    draw_loop(img, landmarks[15:25])  # Nose tip    : 5
+
+
+def get_only_same_landmarks(landmarks_wflw, landmarks_w300):
+    
+    wflw = []
+    w300 = []
+    
+    # outer mouth landmarks
+    for i in range(0, 12):
+        wflw.append(landmarks_wflw[i+76])
+        w300.append(landmarks_w300[i+48])
+        
+    # nose landmarks
+    for i in range(0, 9):
+        wflw.append(landmarks_wflw[i+51])
+        w300.append(landmarks_w300[i+27])
+
+    return (wflw, w300)
+    
 
 def main():
 
-    img_wlfw = np.zeros((512, 512, 3), np.uint8)
-    img_wlfw.fill(255)
-    
-    img_w300 = np.zeros((512, 512, 3), np.uint8)
-    img_w300.fill(255)
+    images = [np.full((512, 512, 3), 255, np.uint8) for _ in range(4)]
+    img_wlfw = images[0]
+    img_w300 = images[1]        
+    img_wlfw_filtered = images[2]
+    img_w300_filtered = images[3]
 
     landmarks_wlfw = coords_from_file( 'data/landmarks_wflw.txt')
     landmarks_w300 = coords_from_file('data/landmarks_300w.txt')
+    landmarks_wflw_filtered, landmarks_w300_filtered = get_only_same_landmarks(landmarks_wlfw, landmarks_w300)
     
+    draw_filtered_landmarks(img_wlfw_filtered, landmarks_wflw_filtered)
+    draw_filtered_landmarks(img_w300_filtered, landmarks_w300_filtered)
     draw_landmarks_wlfw(img_wlfw, landmarks_wlfw)
     draw_landmarks_w300(img_w300, landmarks_w300)
-    
+
+
     print("Landmarks WFLW:", len(landmarks_wlfw))
     print("Landmarks 300W:", len(landmarks_w300))
+    print("Filtered WFLW:", len(landmarks_wflw_filtered))
+    print("Filtered 300W:", len(landmarks_w300_filtered))
 
     cv.imwrite('output/wflw_output.png', img_wlfw)
     cv.imwrite('output/w300_output.png', img_w300)
-
+    cv.imwrite('output/wflw_filtered_output.png', img_wlfw_filtered)
+    cv.imwrite('output/w300_filtered_output.png', img_w300_filtered)
+    
 if __name__ == "__main__":
     main() 
