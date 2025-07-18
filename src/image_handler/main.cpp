@@ -61,7 +61,8 @@ int main()
 
         if (u >= 0 && v >= 0 && u < color.cols && v < color.rows)
         {
-            cv::circle(color, cv::Point(u, v), 3, cv::Scalar(0, 255, 0), -1);
+            cv::circle(color, cv::Point(u, v), 3, cv::Scalar(0, 0, 255), -1);
+            cv::putText(color, std::to_string(i), cv::Point(u + 5, v + 5), cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0), 1);
             cv::putText(textOverlay, std::to_string(i), cv::Point(u + 5, v + 5), cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 255, 0), 1);
         }
     }
@@ -82,4 +83,24 @@ int main()
 
         pcl::PointCloud<pcl::PointXYZRGB>::Ptr combined(new pcl::PointCloud<pcl::PointXYZRGB>);
         ih.saveCombinedPointCloud(combined, true, 50, outputDir + "point_cloud_with_landmarks.ply");
+
+
+        pcl::PointCloud<pcl::PointXYZ>::Ptr manual_basel_landmark_cloud(new pcl::PointCloud<pcl::PointXYZ>());
+        std::vector<Eigen::Vector3f> manual_landmarks = {
+            {-41.648071, 32.799416, 88.017273},
+            {-20.824818, 32.926373, 92.424164},
+            {41.648071, 32.799416, 88.017281},
+            {20.926489, 32.744114, 92.450417},
+            {1.334116, 35.098789, 109.779655},
+            {0.874343, 23.844509, 117.468620},
+            {0.000000, 13.501712, 124.858978},
+            {0.000000, 1.394950, 131.140274},
+            {-17.997478, -38.589493, 100.440208},
+            {17.997478, -38.589493, 100.440208},
+            {0.000000, -9.937497, 117.977272},
+            {-16.425879, -7.753315, 105.519272},
+            {16.650314, -9.092429, 105.094551}
+        };
+        ImageHandler::pointcloudFromVector(manual_landmarks, manual_basel_landmark_cloud);
+        pcl::io::savePLYFileBinary(outputDir + "manual_basel_landmark_cloud.ply", *manual_basel_landmark_cloud);
     }

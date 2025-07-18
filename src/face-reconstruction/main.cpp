@@ -167,7 +167,7 @@ int main(int, char *[])
         // std::cout << "Transformed model landmarks matrix: \n" << transformedMatrix << std::endl;
 
         
-        std::string h5file = dataDir + "/model2019_bfm.h5";
+        std::string h5file = dataDir + "/model2019_face12.h5";
         std::string mapFile = outputDir + "/landmark_map_export.txt";
         std::string outFile = outputDir + "/landmarks.txt";
         
@@ -268,10 +268,10 @@ int main(int, char *[])
         ih.saveCombinedPointCloud(colorCloud1, true, transformedModelPoints.size(), outputDir + "/transformed_combined_cloud.ply");
         ih.saveCombinedPointCloud(colorCloud2, false, transformedModelPoints.size(), outputDir + "/not_transformed_combined_cloud.ply");
         
-        pcl::io::savePLYFileBinary(outputDir + "/h5_points.ply", *h5Handler.getPoints());
+        pcl::io::savePLYFileBinary(outputDir + "/h5_2019_face_points.ply", *h5Handler.getPoints());
         pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselFacePointcloud(new pcl::PointCloud<pcl::PointXYZ>());
         pcl::transformPointCloud(*h5Handler.getPoints(), *transformedBaselFacePointcloud, transformation);
-        pcl::io::savePLYFileBinary(outputDir + "/h5_points_transformed.ply", *transformedBaselFacePointcloud);
+        pcl::io::savePLYFileBinary(outputDir + "/h5_2019_face_points_transformed.ply", *transformedBaselFacePointcloud);
 
 
         // Initialize optimization parameters

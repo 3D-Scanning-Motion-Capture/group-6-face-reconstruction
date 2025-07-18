@@ -86,11 +86,12 @@ def get_only_same_landmarks(landmarks_wflw, landmarks_w300):
 
 def main():
 
-    images = [np.full((512, 512, 3), 255, np.uint8) for _ in range(4)]
+    images = [np.full((512, 512, 3), 255, np.uint8) for _ in range(5)]
     img_wlfw = images[0]
     img_w300 = images[1]        
     img_wlfw_filtered = images[2]
     img_w300_filtered = images[3]
+    only_same_landmarks = images[4]
 
     landmarks_wlfw = coords_from_file( 'data/landmarks_wflw.txt')
     landmarks_w300 = coords_from_file('data/landmarks_300w.txt')
@@ -101,6 +102,7 @@ def main():
     draw_landmarks_wlfw(img_wlfw, landmarks_wlfw)
     draw_landmarks_w300(img_w300, landmarks_w300)
 
+    draw_landmarks_with_indices(only_same_landmarks, landmarks_wlfw[33:])
 
     print("Landmarks WFLW:", len(landmarks_wlfw))
     print("Landmarks 300W:", len(landmarks_w300))
@@ -111,6 +113,7 @@ def main():
     cv.imwrite('output/w300_output.png', img_w300)
     cv.imwrite('output/wflw_filtered_output.png', img_wlfw_filtered)
     cv.imwrite('output/w300_filtered_output.png', img_w300_filtered)
+    cv.imwrite('output/only_same_landmarks.png', only_same_landmarks)
     
 if __name__ == "__main__":
     main() 
