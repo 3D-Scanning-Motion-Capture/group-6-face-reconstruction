@@ -307,8 +307,8 @@ cv::Point2f ImageHandler::projectToImageSpace(const cv::Vec3f& camCoord)
         return cv::Point2f(-1, -1); // Invalid point
     }
 
-    float u = /* fx * */ camCoord[0] / camCoord[2] + cx;
-    float v = /* fy * */ camCoord[1] / camCoord[2] + cy;
+    float u = fx *  camCoord[0] / camCoord[2] + cx;
+    float v = fy *  camCoord[1] / camCoord[2] + cy;
 
     return cv::Point2f(u, v);
 }

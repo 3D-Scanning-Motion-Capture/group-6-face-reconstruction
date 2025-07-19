@@ -261,12 +261,34 @@ int main(int, char *[])
         }
         pcl::io::savePLYFileBinary(outputDir + "/dataset_pointcloud.ply", *dataset_pointcloud);
 
-        pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud1(new pcl::PointCloud<pcl::PointXYZRGB>());
-
+        
         pcl::io::savePLYFileBinary(outputDir + "/h5_2019_face_points.ply", *h5Handler.getPoints());
         pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselFacePointcloud(new pcl::PointCloud<pcl::PointXYZ>());
         pcl::transformPointCloud(*h5Handler.getPoints(), *transformedBaselFacePointcloud, transformation);
         pcl::io::savePLYFileBinary(outputDir + "/h5_2019_face_points_transformed.ply", *transformedBaselFacePointcloud);
+
+
+        cv::Mat outputImageBoth = ih.getCurrentColorFrame().clone();
+        cv::Mat outputImageOnlyDataset = ih.getCurrentColorFrame().clone();
+        cv::Mat outputImageOnlyBasel = ih.getCurrentColorFrame().clone();
+        for(size_t i = 0; i < basel_matrix_transformed.rows(); ++i)
+        {
+            Eigen::RowVector3f row = basel_matrix_transformed.row(i);
+            auto [u, v] = ih.projectToImageSpace(cv::Vec3f(row(0), row(1), row(2)));
+            cv::circle(outputImageBoth, cv::Point(u, v), 3, cv::Scalar(0, 255, 0), -1);
+            cv::circle(outputImageOnlyBasel, cv::Point(u, v), 3, cv::Scalar(0, 255, 0), -1);
+        }
+        for(size_t i = 0; i < dataset_matrix.rows(); ++i)
+        {
+            Eigen::RowVector3f row = dataset_matrix.row(i);
+            auto [u, v] = ih.projectToImageSpace(cv::Vec3f(row(0), row(1), row(2)));
+            cv::circle(outputImageBoth, cv::Point(u, v), 3, cv::Scalar(0, 0, 255), -1);
+            cv::circle(outputImageOnlyDataset, cv::Point(u, v), 3, cv::Scalar(0, 0, 255), -1);
+        }
+
+        cv::imwrite(outputDir + "/landmarks_both.png", outputImageBoth);
+        cv::imwrite(outputDir + "/landmarks_dataset.png", outputImageOnlyDataset);
+        cv::imwrite(outputDir + "/landmarks_basel_transformed.png", outputImageOnlyBasel);
 
         // Initialize optimization parameters
         std::cout << "=== 6. Initializing optimization parameters ===" << std::endl;
