@@ -325,7 +325,7 @@ bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& 
     }
 
     if (depthmap.type() == CV_16U) {
-        depthmap.convertTo(depthmap, CV_32F, 0.001); // mm to meters
+        depthmap.convertTo(depthmap, CV_32F /*, 0.001*/ ); // mm to meters
     }
 
     if (color.size() != depthmap.size()) {
@@ -373,7 +373,7 @@ bool ImageHandler::getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& la
     }
 
     if (depthmap.type() == CV_16U) {
-        depthmap.convertTo(depthmap, CV_32F, 0.001); // mm to meters
+        depthmap.convertTo(depthmap, CV_32F/* , 0.001*/); // mm to meters
     }
 
     landmarkCloud->clear(); // make sure it's empty

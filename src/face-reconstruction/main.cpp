@@ -174,15 +174,30 @@ int main(int, char *[])
             return -1;
         }
 
+
+
         std::cout << "Basel landmark matrix size: " << basel_matrix.rows() << "x" << basel_matrix.cols() << std::endl;
         std::cout << "Dataset landmark matrix size: " << dataset_matrix.rows() << "x" << dataset_matrix.cols() << std::endl;
 
-        std::cout << "Basel matrix: \n" << basel_matrix << std::endl;
-        std::cout << "Dataset matrix: \n" << dataset_matrix << std::endl;
+        std::cout << "Basel matrix: " << std::endl;
+        for(size_t i = 0; i < basel_matrix.rows(); ++i)
+        {
+            Eigen::RowVector3f row = basel_matrix.row(i);
+            std::cout << "Basel landmark " << i << ": " << row << std::endl;
+        }
+
+        std::cout << "Dataset matrix: " << std::endl;
+        for(size_t i = 0; i < dataset_matrix.rows(); ++i)
+        {
+            Eigen::RowVector3f row = dataset_matrix.row(i);
+            std::cout << "Dataset landmark " << i << ": " << row << std::endl;
+        }
+
+
 
         Eigen::Affine3f transformation;
-        // if (!procrustes.getTransformation(basel_landmarks, image_landmarks, transformation))
-        if (!procrustes.procrustesIgl(basel_matrix, dataset_matrix, true, false, transformation))
+        // if (!procrustes.procrustesIgl(basel_matrix, dataset_matrix, true, false, transformation))
+        if (!procrustes.getTransformationFromMat(basel_matrix, dataset_matrix,  transformation))
         {
             std::cerr << "Error: Could not compute Procrustes transformation" << std::endl;
             return -1;
@@ -190,16 +205,6 @@ int main(int, char *[])
 
         std::cout << "Computed Procrustes transformation: \n"
                   << transformation.matrix() << std::endl;
-
-        Eigen::MatrixXf basel_matrix_transformed;
-
-        for (size_t i = 0; i < basel_matrix.rows(); ++i)
-        {
-            Eigen::RowVector3f row = basel_matrix.row(i);
-            Eigen::RowVector3f transformed_row = transformation * row.transpose();
-            basel_matrix.row(i) = transformed_row.transpose();
-        }
-
 
 
         pcl::PointCloud<pcl::PointXYZ>::Ptr basel_pointcloud(new pcl::PointCloud<pcl::PointXYZ>());        
@@ -215,6 +220,35 @@ int main(int, char *[])
         pcl::io::savePLYFileBinary(outputDir + "/basel_pointcloud.ply", *basel_pointcloud);
 
 
+        Eigen::MatrixXf basel_matrix_transformed = Eigen::MatrixXf(basel_matrix.rows(), basel_matrix.cols());
+
+        for (size_t i = 0; i < basel_matrix.rows(); ++i)
+        {
+            Eigen::RowVector3f row = basel_matrix.row(i);
+            Eigen::RowVector3f transformed_row = transformation * row.transpose();
+            basel_matrix_transformed.row(i) = transformed_row.transpose();
+        }
+
+        std::cout << "Transformed Basel matrix: " << std::endl;
+        for(size_t i = 0; i < basel_matrix_transformed.rows(); ++i)
+        {
+            Eigen::RowVector3f row = basel_matrix_transformed.row(i);
+            std::cout << "Transformed Basel landmark " << i << ": " << row << std::endl;
+        }
+
+        pcl::PointCloud<pcl::PointXYZ>::Ptr basel_pointcloud_transformed(new pcl::PointCloud<pcl::PointXYZ>());        
+        for(size_t i = 0; i < basel_matrix_transformed.rows(); ++i)
+        {
+            Eigen::RowVector3f row = basel_matrix_transformed.row(i);
+            pcl::PointXYZ point;
+            point.x = row(0);
+            point.y = row(1);
+            point.z = row(2);
+            basel_pointcloud_transformed->push_back(point);
+        }
+        pcl::io::savePLYFileBinary(outputDir + "/basel_pointcloud_transformed.ply", *basel_pointcloud_transformed);
+
+
         pcl::PointCloud<pcl::PointXYZ>::Ptr dataset_pointcloud(new pcl::PointCloud<pcl::PointXYZ>());        
         for(size_t i = 0; i < dataset_matrix.rows(); ++i)
         {
@@ -227,14 +261,8 @@ int main(int, char *[])
         }
         pcl::io::savePLYFileBinary(outputDir + "/dataset_pointcloud.ply", *dataset_pointcloud);
 
-        // pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud1(new pcl::PointCloud<pcl::PointXYZRGB>());
-        // pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud2(new pcl::PointCloud<pcl::PointXYZRGB>());
-        
-        // ih.getColoredPointCloud(colorCloud1);
-        // ih.getColoredPointCloud(colorCloud2);
-        // ih.saveCombinedPointCloud(colorCloud1, true, transformedModelPoints.size(), outputDir + "/transformed_combined_cloud.ply");
-        // ih.saveCombinedPointCloud(colorCloud2, false, transformedModelPoints.size(), outputDir + "/not_transformed_combined_cloud.ply");
-        
+        pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud1(new pcl::PointCloud<pcl::PointXYZRGB>());
+
         pcl::io::savePLYFileBinary(outputDir + "/h5_2019_face_points.ply", *h5Handler.getPoints());
         pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselFacePointcloud(new pcl::PointCloud<pcl::PointXYZ>());
         pcl::transformPointCloud(*h5Handler.getPoints(), *transformedBaselFacePointcloud, transformation);

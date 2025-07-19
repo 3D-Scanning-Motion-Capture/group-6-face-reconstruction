@@ -149,7 +149,7 @@ bool Procrustes::procrustesIgl(
 	transformation = Eigen::Affine3f::Identity();
 	transformation.linear() = R;
 	transformation.translation() = t;
-	transformation.scale(scale);
+	transformation.prescale(scale);
 	return true;
 }
 
@@ -192,9 +192,16 @@ bool Procrustes::getTransformationFromMat(const MatrixXf &X, const MatrixXf &Y,
 	MatrixXf X_centered = X.rowwise() - sourceMean.transpose();
 	MatrixXf Y_centered = Y.rowwise() - targetMean.transpose();
 
+	std::cout << "X_centered: " << X_centered << std::endl;
+	std::cout << "Y_centered: " << Y_centered << std::endl;
+
 	float X_avg_dist = X_centered.norm();
 	float Y_avg_dist = Y_centered.norm();
 	float scale = Y_avg_dist / X_avg_dist;
+
+	std::cout << "X_avg_dist: " << X_avg_dist << std::endl;
+	std::cout << "Y_avg_dist: " << Y_avg_dist << std::endl;
+	std::cout << "scale: " << scale << std::endl;
 
 	Y_centered *= scale;
 
@@ -208,12 +215,16 @@ bool Procrustes::getTransformationFromMat(const MatrixXf &X, const MatrixXf &Y,
 		rotation = svd.matrixU() * m * svd.matrixV().transpose();
 	}
 
+	
 	Vector3f translation = -rotation * scale * sourceMean + targetMean;
+
+	std::cout << "rotation: " << rotation << std::endl;
+	std::cout << "translation: " << translation.transpose() << std::endl;
 
 	Eigen::Affine3f transform;
 	transform.linear() = rotation;
 	transform.translation() = translation;
-	transform.scale(scale);
+	transform.prescale(scale);
 
 	transformation = transform;
 
