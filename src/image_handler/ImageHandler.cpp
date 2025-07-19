@@ -597,3 +597,31 @@ bool ImageHandler::renderMeshToImage(const pcl::PolygonMesh& mesh, cv::Mat& outp
     }
     return true;
 }
+
+
+bool ImageHandler::loadLandmarks(Eigen::MatrixXf &landmark_matrix) 
+{
+
+    landmark_matrix = Eigen::MatrixXf::Zero(dataset_indices.size(), 3);
+
+    pcl::PointCloud<pcl::PointXYZ>::Ptr landmark_pointcloud(new pcl::PointCloud<pcl::PointXYZ>);
+    if(!getLandmarkPointCloud(landmark_pointcloud))
+    {
+        std::cerr << "Error: Could not get landmark point cloud." << std::endl;
+        return false;
+    }
+
+    for(size_t i = 0; i < dataset_indices.size(); ++i)
+    {
+        if(i >= dataset_indices.size())
+        {
+            std::cerr << "Error: Index out of bounds for dataset_indices." << std::endl;
+            return false;
+        }
+        landmark_matrix(i, 0) = landmark_pointcloud->points[dataset_indices[i]].x;
+        landmark_matrix(i, 1) = landmark_pointcloud->points[dataset_indices[i]].y;
+        landmark_matrix(i, 2) = landmark_pointcloud->points[dataset_indices[i]].z;
+    }
+    
+    return true;
+}

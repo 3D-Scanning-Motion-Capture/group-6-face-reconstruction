@@ -85,10 +85,10 @@ int main(int, char *[])
 
 
         // Render Basel Face Model to image
-        cv::Mat meshImage = cv::Mat::zeros(1080, 1920, CV_8UC3);
-        ih.renderMeshToImage(face_model.getMesh(), meshImage, cv::Mat::zeros(1080, 1920, CV_8UC3));
+        // cv::Mat meshImage = cv::Mat::zeros(1080, 1920, CV_8UC3);
+        // ih.renderMeshToImage(face_model.getMesh(), meshImage, cv::Mat::zeros(1080, 1920, CV_8UC3));
 
-        cv::imwrite(outputDir + "basel_face_model_rendered.png", meshImage);
+        // cv::imwrite(outputDir + "basel_face_model_rendered.png", meshImage);
 
         // TODO: Load the Basel Face Model Landmarks from data/bfm_landmark_3d.txt
         std::cout << " === 2. Loading Basel Face Model Landmarks in 3D ===" << std::endl;
@@ -226,9 +226,30 @@ int main(int, char *[])
         Eigen::MatrixXf image_landmark_matrix = Procrustes::getMatrixFromVectors(image_landmarks);
         Eigen::MatrixXf basel_landmark_matrix = Procrustes::getMatrixFromVectors(basel_landmarks);
 
+
+        Eigen::MatrixXf basel_matrix;
+        if (!h5Handler.loadLandmarks(basel_matrix))
+        {
+            std::cerr << "Error: Could not load Basel landmarks" << std::endl;
+            return -1;
+        }
+
+        Eigen::MatrixXf dataset_matrix;
+        if (!ih.loadLandmarks(dataset_matrix))
+        {
+            std::cerr << "Error: Could not load dataset landmarks" << std::endl;
+            return -1;
+        }
+
+        std::cout << "Basel landmark matrix size: " << basel_matrix.rows() << "x" << basel_matrix.cols() << std::endl;
+        std::cout << "Dataset landmark matrix size: " << dataset_matrix.rows() << "x" << dataset_matrix.cols() << std::endl;
+
+        std::cout << "Basel matrix: \n" << basel_matrix << std::endl;
+        std::cout << "Dataset matrix: \n" << dataset_matrix << std::endl;
+
         Eigen::Affine3f transformation;
         // if (!procrustes.getTransformation(basel_landmarks, image_landmarks, transformation))
-        if (!procrustes.procrustesIgl(basel_landmark_matrix, image_landmark_matrix, true, true, transformation))
+        if (!procrustes.procrustesIgl(basel_matrix, dataset_matrix, true, true, transformation))
         {
             std::cerr << "Error: Could not compute Procrustes transformation" << std::endl;
             return -1;
@@ -272,7 +293,6 @@ int main(int, char *[])
         pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselFacePointcloud(new pcl::PointCloud<pcl::PointXYZ>());
         pcl::transformPointCloud(*h5Handler.getPoints(), *transformedBaselFacePointcloud, transformation);
         pcl::io::savePLYFileBinary(outputDir + "/h5_2019_face_points_transformed.ply", *transformedBaselFacePointcloud);
-
 
         // Initialize optimization parameters
         std::cout << "=== 6. Initializing optimization parameters ===" << std::endl;

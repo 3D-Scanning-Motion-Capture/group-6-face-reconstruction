@@ -49,8 +49,17 @@ class ImageHandler
         std::vector<std::vector<int64_t>> extract_68_from_98_rows(const std::vector<std::vector<int64_t>>& landmarks_98_vec);
         bool saveCombinedPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& combinedCloud,bool includeLandmarks,int landmarkSize, const std::string& outputFilename);
         void resetDirectory();
+        bool loadLandmarks(Eigen::MatrixXf &landmark_matrix);
 
         bool renderMeshToImage(const pcl::PolygonMesh& mesh, cv::Mat& outputImage, const cv::Mat& sourceImage);
+
+
+        std::vector<size_t> dataset_indices= {
+            33, 34, 41, 35, 40, 36, 39, 37, 38, 60, 61, 67, 62, 66, 63, 65, 64, 96, 
+            46, 45, 47, 44, 48, 43, 49, 42, 50, 72, 71, 73, 70, 74, 69, 75, 68, 97, 
+            51, 52, 53, 54, 57, 55, 56, 59, 58, 76, 88, 82, 92, 77, 89, 95, 87, 86, 
+            85, 94, 84, 81, 91, 93, 83, 78, 79, 80, 90
+        };
 
     private:
         std::string colorDirectory, depthDirectory, landmarkDirectory;

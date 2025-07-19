@@ -226,4 +226,25 @@ int H5Handler::map_dlib_to_h5(int dlib_index)
     {
         return -1; // No known mapping
     }
+    
+}
+
+bool H5Handler::loadLandmarks(Eigen::MatrixXf &landmark_matrix) 
+{
+
+    landmark_matrix = Eigen::MatrixXf::Zero(basel_indices.size(), 3);
+
+    for(size_t i = 0; i < basel_indices.size(); ++i)
+    {
+        if(i >= basel_indices.size())
+        {
+            std::cerr << "Error: Index out of bounds for basel_indices." << std::endl;
+            return false;
+        }
+        landmark_matrix(i, 0) = points->points[basel_indices[i]].x;
+        landmark_matrix(i, 1) = points->points[basel_indices[i]].y;
+        landmark_matrix(i, 2) = points->points[basel_indices[i]].z;
+    }
+    
+    return true;
 }
