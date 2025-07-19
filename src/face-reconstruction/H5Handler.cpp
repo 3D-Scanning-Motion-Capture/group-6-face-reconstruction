@@ -231,20 +231,49 @@ int H5Handler::map_dlib_to_h5(int dlib_index)
 
 bool H5Handler::loadLandmarks(Eigen::MatrixXf &landmark_matrix) 
 {
+    std::ifstream file("../../../data/mapping.csv");
+    std::string line;
+    std::vector<std::vector<std::string>> values;
 
-    landmark_matrix = Eigen::MatrixXf::Zero(basel_indices.size(), 3);
-
-    for(size_t i = 0; i < basel_indices.size(); ++i)
+    while(std::getline(file,line))
     {
-        if(i >= basel_indices.size())
+        std::istringstream ss(line);
+        std::vector<std::string> row_entries;
+        std::string entry;
+        while(ss >> entry)
         {
-            std::cerr << "Error: Index out of bounds for basel_indices." << std::endl;
+            row_entries.push_back(entry);
+        }
+        values.push_back(row_entries);
+    }
+    file.close();
+
+    if (values.empty())
+    {
+        std::cerr << "Error: No data found in file." << std::endl;
+        return false;
+    }
+
+    Eigen::MatrixXf points(values.size(), 3);
+
+    for(size_t i = 0; i < values.size(); ++i)
+    {
+        if (values[i].size() != 3)
+        {
+            std::cerr << "Error: Invalid number of columns in row " << i << std::endl;
+            for (const auto &val : values[i])
+            {
+                std::cerr << val << " ";
+            }
+            std::cerr << std::endl;
             return false;
         }
-        landmark_matrix(i, 0) = points->points[basel_indices[i]].x;
-        landmark_matrix(i, 1) = points->points[basel_indices[i]].y;
-        landmark_matrix(i, 2) = points->points[basel_indices[i]].z;
+        points(i, 0) = std::stof(values[i][0]);
+        points(i, 1) = std::stof(values[i][1]);
+        points(i, 2) = std::stof(values[i][2]);
     }
+
+    landmark_matrix = points;
     
     return true;
 }

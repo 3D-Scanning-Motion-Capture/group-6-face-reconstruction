@@ -147,25 +147,6 @@ int main(int, char *[])
         Procrustes procrustes;
 
         std::cout << "rawDatasetLandmarks size: " << rawDatasetLandmarks.size() << std::endl;
-
-        float scale = 1.0f; // Default scale
-        float roll = 0.0f, pitch = 0.0f, yaw = 0.0f;
-        float tx = 0.0f, ty = 0.0f, tz = 0.0f;
-        Eigen::Affine3f initialTransform = Eigen::Affine3f::Identity();
-        initialTransform.translation() << tx, ty, tz;
-        initialTransform.rotate(Eigen::AngleAxisf(roll, Eigen::Vector3f::UnitX()));
-        initialTransform.rotate(Eigen::AngleAxisf(pitch, Eigen::Vector3f::UnitY()));
-        initialTransform.rotate(Eigen::AngleAxisf(yaw, Eigen::Vector3f::UnitZ()));
-        initialTransform.scale(scale);
-
-        std::cout << "Initial transformation: \n"
-                  << initialTransform.matrix() << std::endl;
-
-        // Transfrom matrix
-        // transformedMatrix = initialTransform * transformedMatrix;
-
-        // std::cout << "Transformed model landmarks matrix: \n" << transformedMatrix << std::endl;
-
         
         std::string h5file = dataDir + "/model2019_face12.h5";
         std::string mapFile = outputDir + "/landmark_map_export.txt";
@@ -178,54 +159,6 @@ int main(int, char *[])
             return -1;
         }
         std::cout << "Initialized H5 model successfully." << std::endl;
-
-        auto [rawModelPoints, ids, indices] = h5Handler.extract_landmarks_with_vertices(h5file);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr modelLandmarkCloud(new pcl::PointCloud<pcl::PointXYZ>);
-        int count = 0;
-        for (const auto &pt : rawModelPoints)
-        {
-            pcl::PointXYZ p;
-            p.x = pt(0);
-            p.y = pt(1);
-            p.z = pt(2);
-            modelLandmarkCloud->points.push_back(p);
-            count++;
-        }
-
-        std::string modelPointcloudFile = outputDir + "/model_landmarks.ply";
-        std::cout << "Added " << count << " model landmarks to point cloud." << std::endl;
-        if (pcl::io::savePLYFileBinary(modelPointcloudFile, *modelLandmarkCloud) == 0)
-        {
-            std::cout << "Saved point cloud to " << modelPointcloudFile << std::endl;
-        }
-        else
-        {
-            std::cerr << "Failed to save point cloud to " << modelPointcloudFile << std::endl;
-            return false;
-        }
-
-        // H5Handler::write_landmarks_to_file(outFile, rawModelPoints, ids, indices);
-
-        std::cout << "Saved landmarks to " << outFile << std::endl;
-
-        std::vector<Vector3f> image_landmarks;
-        std::vector<Vector3f> basel_landmarks;
-        for (size_t i = 0; i < 98; ++i)
-        {
-            int h5_idx = H5Handler::map_dlib_to_h5(i);
-            if (h5_idx >= 0 && h5_idx < rawModelPoints.size())
-            {
-                image_landmarks.push_back(rawDatasetLandmarks[i]);
-                basel_landmarks.push_back(rawModelPoints[h5_idx]);
-            }
-        }
-
-        std::cout << "Image landmarks size: " << image_landmarks.size() << std::endl;
-        std::cout << "Basel landmarks size: " << basel_landmarks.size() << std::endl;
-
-        Eigen::MatrixXf image_landmark_matrix = Procrustes::getMatrixFromVectors(image_landmarks);
-        Eigen::MatrixXf basel_landmark_matrix = Procrustes::getMatrixFromVectors(basel_landmarks);
-
 
         Eigen::MatrixXf basel_matrix;
         if (!h5Handler.loadLandmarks(basel_matrix))
@@ -249,7 +182,7 @@ int main(int, char *[])
 
         Eigen::Affine3f transformation;
         // if (!procrustes.getTransformation(basel_landmarks, image_landmarks, transformation))
-        if (!procrustes.procrustesIgl(basel_matrix, dataset_matrix, true, true, transformation))
+        if (!procrustes.procrustesIgl(basel_matrix, dataset_matrix, true, false, transformation))
         {
             std::cerr << "Error: Could not compute Procrustes transformation" << std::endl;
             return -1;
@@ -258,36 +191,49 @@ int main(int, char *[])
         std::cout << "Computed Procrustes transformation: \n"
                   << transformation.matrix() << std::endl;
 
-        // Transform the model landmarks
-        std::vector<Vector3f> transformedModelPoints;
-        for (const auto &pt : basel_landmarks)
+        Eigen::MatrixXf basel_matrix_transformed;
+
+        for (size_t i = 0; i < basel_matrix.rows(); ++i)
         {
-            transformedModelPoints.push_back(transformation * pt);
+            Eigen::RowVector3f row = basel_matrix.row(i);
+            Eigen::RowVector3f transformed_row = transformation * row.transpose();
+            basel_matrix.row(i) = transformed_row.transpose();
         }
+
+
+
+        pcl::PointCloud<pcl::PointXYZ>::Ptr basel_pointcloud(new pcl::PointCloud<pcl::PointXYZ>());        
+        for(size_t i = 0; i < basel_matrix.rows(); ++i)
+        {
+            Eigen::RowVector3f row = basel_matrix.row(i);
+            pcl::PointXYZ point;
+            point.x = row(0);
+            point.y = row(1);
+            point.z = row(2);
+            basel_pointcloud->push_back(point);
+        }
+        pcl::io::savePLYFileBinary(outputDir + "/basel_pointcloud.ply", *basel_pointcloud);
+
+
+        pcl::PointCloud<pcl::PointXYZ>::Ptr dataset_pointcloud(new pcl::PointCloud<pcl::PointXYZ>());        
+        for(size_t i = 0; i < dataset_matrix.rows(); ++i)
+        {
+            Eigen::RowVector3f row = dataset_matrix.row(i);
+            pcl::PointXYZ point;
+            point.x = row(0);
+            point.y = row(1);
+            point.z = row(2);
+            dataset_pointcloud->push_back(point);
+        }
+        pcl::io::savePLYFileBinary(outputDir + "/dataset_pointcloud.ply", *dataset_pointcloud);
+
+        // pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud1(new pcl::PointCloud<pcl::PointXYZRGB>());
+        // pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud2(new pcl::PointCloud<pcl::PointXYZRGB>());
         
-        // for (size_t i = 0; i < transformedModelPoints.size(); ++i)
-        // {
-        //     std::cout << "Difference for landmark before: " << i << ": "
-        //               << (basel_landmarks[i] - image_landmarks[i]).norm() << std::endl;
-        //     std::cout << "Difference for landmark after:  " << i << ": "
-        //               << (transformedModelPoints[i] - image_landmarks[i]).norm() << std::endl;
-        // }
-
-        pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselLandmarkCloud(new pcl::PointCloud<pcl::PointXYZ>);
-        ImageHandler::pointcloudFromVector(transformedModelPoints, transformedBaselLandmarkCloud);
-        pcl::io::savePLYFileBinary(outputDir + "/basel_landmarks_transformed.ply", *transformedBaselLandmarkCloud);
-
-        pcl::PointCloud<pcl::PointXYZ>::Ptr imageLandmarkCloud(new pcl::PointCloud<pcl::PointXYZ>);
-        ImageHandler::pointcloudFromVector(image_landmarks, imageLandmarkCloud);
-        pcl::io::savePLYFileBinary(outputDir + "/image_landmarks.ply", *imageLandmarkCloud);
-
-        pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud1(new pcl::PointCloud<pcl::PointXYZRGB>());
-        pcl::PointCloud<pcl::PointXYZRGB>::Ptr colorCloud2(new pcl::PointCloud<pcl::PointXYZRGB>());
-        
-        ih.getColoredPointCloud(colorCloud1);
-        ih.getColoredPointCloud(colorCloud2);
-        ih.saveCombinedPointCloud(colorCloud1, true, transformedModelPoints.size(), outputDir + "/transformed_combined_cloud.ply");
-        ih.saveCombinedPointCloud(colorCloud2, false, transformedModelPoints.size(), outputDir + "/not_transformed_combined_cloud.ply");
+        // ih.getColoredPointCloud(colorCloud1);
+        // ih.getColoredPointCloud(colorCloud2);
+        // ih.saveCombinedPointCloud(colorCloud1, true, transformedModelPoints.size(), outputDir + "/transformed_combined_cloud.ply");
+        // ih.saveCombinedPointCloud(colorCloud2, false, transformedModelPoints.size(), outputDir + "/not_transformed_combined_cloud.ply");
         
         pcl::io::savePLYFileBinary(outputDir + "/h5_2019_face_points.ply", *h5Handler.getPoints());
         pcl::PointCloud<pcl::PointXYZ>::Ptr transformedBaselFacePointcloud(new pcl::PointCloud<pcl::PointXYZ>());
