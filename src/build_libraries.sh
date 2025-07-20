@@ -222,20 +222,10 @@ if ! check_and_skip "json"; then
     popd
 fi
 
-# 8. nlohmann/json
+# 8. libigl (header-only library)
 echo "=== Getting libigl (header-only library) ==="
 if ! check_and_skip "libigl"; then
     git clone https://github.com/libigl/libigl.git
-    # pushd .
-    # cd libigl
-    # mkdir build
-    # cd build
-    # cmake .. \
-    # -DCMAKE_BUILD_TYPE=Release \
-    # -DLIBIGL_USE_STATIC_LIBRARY=ON 
-    # # -DCMAKE_INSTALL_PREFIX=/path/to/custom/installation
-    # sudo make -j$JOBS install
-    # popd
 fi
 
 
