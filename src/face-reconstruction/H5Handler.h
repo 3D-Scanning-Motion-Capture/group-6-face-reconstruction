@@ -32,7 +32,35 @@ public:
 
     pcl::PointCloud<pcl::PointXYZ>::Ptr getPoints() const { return points; }
 
+    // Getters for shape model
+    Eigen::VectorXd& getMeanShape() { return mean_shape; }
+    Eigen::MatrixXd& getBasisShape() { return basis_shape; }
+    Eigen::VectorXd& getVarShape() { return var_shape; }
+
+    // Getters for expression model
+    Eigen::VectorXd& getMeanExpression() { return mean_expr; }
+    Eigen::MatrixXd& getBasisExpression() { return basis_expr; }
+    Eigen::VectorXd& getVarExpression() { return var_expr; }
+    
+
 private:
+    // Shape model
+    Eigen::VectorXd mean_shape;
+    Eigen::MatrixXd basis_shape;
+    Eigen::VectorXd var_shape;
+
+    // Expression model
+    Eigen::VectorXd mean_expr;
+    Eigen::MatrixXd basis_expr;
+    Eigen::VectorXd var_expr;
+
+    // 3D point cloud
     pcl::PointCloud<pcl::PointXYZ>::Ptr points;
-    DataSet dataset;
+
+    // HDF5 dataset handle (e.g. for shape/representer/points)
+    H5::DataSet dataset;
+
+    // Helpers to read from HDF5 into Eigen
+    void readVectorDataset(const H5::H5File& file, const std::string& name, Eigen::VectorXd& vec);
+    void readMatrixDataset(const H5::H5File& file, const std::string& name, Eigen::MatrixXd& mat);
 };

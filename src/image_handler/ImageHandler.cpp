@@ -19,6 +19,9 @@ namespace fs = std::filesystem;
 // Point cloud
 #include <pcl/io/ply_io.h>
 #include <pcl/point_types.h>
+#include <pcl/features/normal_3d.h>
+#include <pcl/search/kdtree.h>
+
 
 namespace fs = std::filesystem;
 
@@ -363,6 +366,108 @@ bool ImageHandler::getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr &
     return true;
 }
 
+
+bool ImageHandler::getUncoloredPointCloudAsEigen(std::vector<Eigen::Vector3f>& points, float maxDepth)
+{
+    pcl::PointCloud<pcl::PointXYZRGB>::Ptr coloredCloud(new pcl::PointCloud<pcl::PointXYZRGB>());
+
+    if (!getColoredPointCloud(coloredCloud, maxDepth))
+    {
+        std::cerr << "Failed to get colored point cloud." << std::endl;
+        return false;
+    }
+
+    points.clear();
+    points.reserve(coloredCloud->points.size());
+
+    for (const auto& pt : coloredCloud->points)
+    {
+        points.emplace_back(pt.x, pt.y, pt.z);
+    }
+
+    return true;
+}
+
+
+bool ImageHandler::computeNormalsFromColoredPointCloud(pcl::PointCloud<pcl::Normal>::Ptr& normalsOut, float maxDepth)
+{
+    // Step 1: Get RGB cloud
+    pcl::PointCloud<pcl::PointXYZRGB>::Ptr rgbCloud(new pcl::PointCloud<pcl::PointXYZRGB>());
+    if (!getColoredPointCloud(rgbCloud, maxDepth)) {
+        std::cerr << "Failed to get colored point cloud." << std::endl;
+        return false;
+    }
+
+    if (rgbCloud->empty()) {
+        std::cerr << "RGB point cloud is empty." << std::endl;
+        return false;
+    }
+
+    // Step 2: Convert to PointXYZ
+    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>());
+    cloud->reserve(rgbCloud->size());
+
+    for (const auto& pt : rgbCloud->points) {
+        cloud->points.emplace_back(pt.x, pt.y, pt.z);
+    }
+
+    cloud->width = static_cast<uint32_t>(cloud->points.size());
+    cloud->height = 1;
+    cloud->is_dense = false;
+
+    std::cout << "Loaded point cloud with " << cloud->size() << " points." << std::endl;
+
+    // Step 3: Estimate normals
+    normalsOut.reset(new pcl::PointCloud<pcl::Normal>);
+    pcl::NormalEstimation<pcl::PointXYZ, pcl::Normal> ne;
+    ne.setInputCloud(cloud);
+
+    pcl::search::KdTree<pcl::PointXYZ>::Ptr tree(new pcl::search::KdTree<pcl::PointXYZ>);
+    ne.setSearchMethod(tree);
+    ne.setRadiusSearch(6.0); // adjustable parameter
+
+    ne.compute(*normalsOut);
+
+    // Step 4: Count valid normals
+    int validNormals = 0;
+    for (const auto& n : normalsOut->points) {
+        if (pcl::isFinite(n)) validNormals++;
+    }
+
+    std::cout << "Computed normals: " << validNormals << " / " << normalsOut->size() << std::endl;
+
+    return validNormals > 0;
+}
+
+bool ImageHandler::getNormalsAsEigenVectors(std::vector<Eigen::Vector3f>* normalsOut, float maxDepth)
+{
+    if (!normalsOut) {
+        std::cerr << "[getNormalsAsEigenVectors] Output pointer is null." << std::endl;
+        return false;
+    }
+
+    pcl::PointCloud<pcl::Normal>::Ptr pclNormals(new pcl::PointCloud<pcl::Normal>());
+    if (!computeNormalsFromColoredPointCloud(pclNormals, maxDepth)) {
+        std::cerr << "[getNormalsAsEigenVectors] Failed to compute PCL normals." << std::endl;
+        return false;
+    }
+
+    normalsOut->clear();
+    normalsOut->reserve(pclNormals->size());
+
+    for (const auto& n : pclNormals->points) {
+        if (pcl::isFinite(n)) {
+            normalsOut->emplace_back(n.normal_x, n.normal_y, n.normal_z);
+        } else {
+            normalsOut->emplace_back(Eigen::Vector3f::Constant(std::numeric_limits<float>::quiet_NaN()));
+        }
+    }
+
+    return true;
+}
+
+
+
 bool ImageHandler::getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr &landmarkCloud)
 {
     cv::Mat depthmap = getCurrentDepthFrame();
@@ -457,6 +562,10 @@ bool ImageHandler::getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr &la
 
     return !landmarkCloud->empty();
 }
+
+
+
+
 
 bool ImageHandler::getLandmarksAsEigenVectors(std::vector<Eigen::Vector3f>& outputPoints)
 {
@@ -593,3 +702,5 @@ bool ImageHandler::loadLandmarks(Eigen::MatrixXf &landmark_matrix)
 
     return true;
 }
+
+

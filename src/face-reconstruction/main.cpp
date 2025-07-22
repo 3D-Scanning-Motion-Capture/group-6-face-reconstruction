@@ -6,6 +6,7 @@
 #include "procrustes.h"
 #include "Eigen.h"
 #include "../image_handler/ImageHandler.h"
+#include "../optimization/Residuals.h"
 // #include "h5_landmark_extractor.h"
 #include "H5Handler.h"
 #include <igl/procrustes.h>
@@ -14,6 +15,17 @@
 
 namespace fs = std::filesystem;
 
+#include <pcl/point_cloud.h>
+#include <pcl/point_types.h>
+#include <pcl/features/normal_3d.h>
+#include <pcl/kdtree/kdtree_flann.h>
+#include <pcl/io/ply_io.h>
+
+
+#include <pcl/point_types.h>
+#include <pcl/io/ply_io.h>
+#include <pcl/common/io.h>
+#include <pcl/point_cloud.h>
 
 int main(int, char *[])
 {
@@ -180,7 +192,51 @@ int main(int, char *[])
 
         std::cout << "=== 6. Initializing optimization parameters ===" << std::endl;
 
+        // --- shape params ---
+        Eigen::VectorXd& mean_shape = h5Handler.getMeanShape();
+        Eigen::MatrixXd& basis_shape = h5Handler.getBasisShape();
+        Eigen::VectorXd& var_shape = h5Handler.getVarShape();
+
+        // --- expression params ---
+        Eigen::VectorXd& mean_expr = h5Handler.getMeanExpression();
+        Eigen::MatrixXd& basis_expr = h5Handler.getBasisExpression();
+        Eigen::VectorXd& var_expr = h5Handler.getVarExpression();
+
+        // Compute standard deviations
+        Eigen::VectorXd stddev_shape = var_shape.array().sqrt();
+        Eigen::VectorXd stddev_expr = var_expr.array().sqrt();
+
         std::cout << "=== 7. Setting up energy functions in progress ===" << std::endl;
+
+
+        //Input of optimization process: landmark source (BFM), vertices source (BFM), landmark target (dataset), vertices target (dataset)
+        // ... 
+        // for point to plane the normals of target is needed
+
+        //Target points and normals
+        std::vector<Eigen::Vector3f> normals;
+        ih.getNormalsAsEigenVectors(&normals);
+        std::vector<Eigen::Vector3f> cloud;
+        ih.getUncoloredPointCloudAsEigen(cloud);
+
+
+        //Implementation of the expression and shape residuals
+        /*for (int i = 0; i < num_shape_params; ++i) {
+            problem.AddResidualBlock(
+                ResidualPriorIdentity::create(shape_sigmas[i]),
+                nullptr, // squared loss
+                &shape_params[i]);
+        }
+
+        // Add expression residuals
+        for (int i = 0; i < num_expr_params; ++i) {
+            problem.AddResidualBlock(
+                ResidualPriorExpression::create(expr_sigmas[i]),
+                nullptr, // squared loss
+                &expression_params[i]);
+        }*/
+                
+
     }
     catch (const std::exception &e)
     {

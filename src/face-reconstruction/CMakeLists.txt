@@ -63,6 +63,7 @@ set(SOURCES
         main.cpp
         basel_face_model.cpp
         ../image_handler/ImageHandler.cpp
+        ../optimization/Residuals.cpp
         ../image_handler/cnpy.cpp
         procrustes.cpp
         H5Handler.cpp
@@ -72,6 +73,7 @@ set(SOURCES
 set(HEADERS
         basel_face_model.h
         ../image_handler/ImageHandler.h
+        ../optimization/Residuals.h
         procrustes.h
         Eigen.h
         # h5_landmark_extractor.h

@@ -30,7 +30,51 @@ bool H5Handler::initModel(const std::string &model_path)
 
     
     std::cout << "Loaded " << points->size() << " points from model." << std::endl;
+
+    // === Load Shape Model ===
+    readVectorDataset(file, "shape/model/mean", mean_shape);
+    readMatrixDataset(file, "shape/model/pcaBasis", basis_shape);
+    readVectorDataset(file, "shape/model/pcaVariance", var_shape);
+
+    // === Load Expression Model ===
+    readVectorDataset(file, "expression/model/mean", mean_expr);
+    readMatrixDataset(file, "expression/model/pcaBasis", basis_expr);
+    readVectorDataset(file, "expression/model/pcaVariance", var_expr);
+
+
     return true;
+}
+
+void H5Handler::readVectorDataset(const H5File& file, const std::string& name, Eigen::VectorXd& vec)
+{
+    DataSet ds = file.openDataSet(name);
+    DataSpace space = ds.getSpace();
+
+    hsize_t dims[1];
+    space.getSimpleExtentDims(dims);
+
+    std::vector<double> buffer(dims[0]);
+    ds.read(buffer.data(), PredType::NATIVE_DOUBLE);
+
+    vec = Eigen::Map<Eigen::VectorXd>(buffer.data(), dims[0]);
+
+    std::cout << "Loaded vector: " << name << " (" << dims[0] << " elements)" << std::endl;
+}
+
+void H5Handler::readMatrixDataset(const H5File& file, const std::string& name, Eigen::MatrixXd& mat)
+{
+    DataSet ds = file.openDataSet(name);
+    DataSpace space = ds.getSpace();
+
+    hsize_t dims[2];
+    space.getSimpleExtentDims(dims);
+
+    std::vector<double> buffer(dims[0] * dims[1]);
+    ds.read(buffer.data(), PredType::NATIVE_DOUBLE);
+
+    mat = Eigen::Map<const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(buffer.data(), dims[0], dims[1]);
+
+    std::cout << "Loaded matrix: " << name << " (" << dims[0] << "x" << dims[1] << ")" << std::endl;
 }
 
 std::tuple<std::vector<Eigen::Vector3f>, std::vector<std::string>, std::vector<int>>

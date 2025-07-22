@@ -7,6 +7,8 @@
 #include <boost/algorithm/string.hpp>
 #include <pcl/io/ply_io.h>
 #include <pcl/point_types.h>
+#include <pcl/features/normal_3d.h>
+#include <pcl/filters/filter.h>
 
 namespace fs = std::filesystem;
 
@@ -40,7 +42,10 @@ class ImageHandler
         const cv::Mat getCurrentColorFrame() { return currentColorImage; }
         const cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
         const std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
-        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 0.6);
+        bool getColoredPointCloud(pcl::PointCloud<pcl::PointXYZRGB>::Ptr& cloud, float maxDepth = 600);
+        bool getUncoloredPointCloudAsEigen(std::vector<Eigen::Vector3f>& points, float maxDepth = 600);
+        bool getNormalsAsEigenVectors(std::vector<Eigen::Vector3f>* normalsOut, float maxDepth = 600);
+        bool computeNormalsFromColoredPointCloud(pcl::PointCloud<pcl::Normal>::Ptr& normalsOut, float maxDepth= 600);
         bool getLandmarkPointCloud(pcl::PointCloud<pcl::PointXYZ>::Ptr& landmarkCloud);
         bool getLandmarksAsEigenVectors(std::vector<Eigen::Vector3f>& outputPoints);
         
