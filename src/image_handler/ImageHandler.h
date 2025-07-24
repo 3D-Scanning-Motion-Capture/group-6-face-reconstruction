@@ -39,6 +39,7 @@ class ImageHandler
         const std::vector<std::string> getColorPaths() { return colorImages; }
         const std::vector<std::string> getDepthPaths() { return depthImages; }
         const cv::Mat getCameraMatrix() { return cameraMatrix; }
+        const Eigen::Matrix3f& getCameraMatrixEigen();
         const cv::Mat getCurrentColorFrame() { return currentColorImage; }
         const cv::Mat getCurrentDepthFrame() { return currentDepthImage; }
         const std::vector<std::vector<int64_t>> getCurrentLandmarks() { return currentLandmarks; }
@@ -65,6 +66,7 @@ class ImageHandler
     private:
         std::string colorDirectory, depthDirectory, landmarkDirectory;
         cv::Mat cameraMatrix, distCoeffs, extrinsics;
+        Eigen::Matrix3f eigenCameraMatrix;
         cv::Mat currentColorImage, currentDepthImage;
         std::vector<std::vector<int64_t>> currentLandmarks;
         std::vector<std::string> colorImages, depthImages, landmarkFiles;

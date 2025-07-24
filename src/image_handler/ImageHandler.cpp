@@ -158,6 +158,17 @@ bool ImageHandler::setDirectory(std::string path)
 }
 
 
+
+const Eigen::Matrix3f& ImageHandler::getCameraMatrixEigen() 
+{
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            eigenCameraMatrix(r, c) = cameraMatrix.at<float>(r, c);
+        }
+    }
+    return eigenCameraMatrix;
+}
+
 bool ImageHandler::setDirectory(std::string path, std::string landmarkPath)
 {
     std::string colorPath = path + "/color";

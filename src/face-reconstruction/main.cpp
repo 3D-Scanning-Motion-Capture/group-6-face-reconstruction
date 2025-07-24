@@ -6,7 +6,7 @@
 #include "procrustes.h"
 #include "Eigen.h"
 #include "../image_handler/ImageHandler.h"
-#include "../optimization/Residuals.h"
+#include "../optimization/energy_functions.h"
 // #include "h5_landmark_extractor.h"
 #include "H5Handler.h"
 #include <igl/procrustes.h>
@@ -26,6 +26,33 @@ namespace fs = std::filesystem;
 #include <pcl/io/ply_io.h>
 #include <pcl/common/io.h>
 #include <pcl/point_cloud.h>
+
+
+bool saveAsPLY(const std::string& filename, const std::vector<Eigen::Vector3f>& points) {
+    std::ofstream file(filename);
+    if (!file.is_open()) {
+        std::cerr << "Error: Could not open file for writing: " << filename << std::endl;
+        return false;
+    }
+
+    // Write PLY header
+    file << "ply\n";
+    file << "format ascii 1.0\n";
+    file << "element vertex " << points.size() << "\n";
+    file << "property float x\n";
+    file << "property float y\n";
+    file << "property float z\n";
+    file << "end_header\n";
+
+    // Write point data
+    for (const auto& p : points) {
+        file << p.x() << " " << p.y() << " " << p.z() << "\n";
+    }
+
+    file.close();
+    return true;
+}
+
 
 int main(int, char *[])
 {
@@ -206,6 +233,9 @@ int main(int, char *[])
         Eigen::VectorXd stddev_shape = var_shape.array().sqrt();
         Eigen::VectorXd stddev_expr = var_expr.array().sqrt();
 
+        Eigen::VectorXd shape_coeffs = Eigen::VectorXd::Ones(stddev_shape.size());
+        std::cout << "Initialized shape parameter coefficients with one" << std::endl;
+
         std::cout << "=== 7. Setting up energy functions in progress ===" << std::endl;
 
 
@@ -214,29 +244,39 @@ int main(int, char *[])
         // for point to plane the normals of target is needed
 
         //Target points and normals
-        std::vector<Eigen::Vector3f> normals;
-        ih.getNormalsAsEigenVectors(&normals);
-        std::vector<Eigen::Vector3f> cloud;
-        ih.getUncoloredPointCloudAsEigen(cloud);
+        std::vector<Eigen::Vector3f> target_normals;
+        ih.getNormalsAsEigenVectors(&target_normals);
+        std::vector<Eigen::Vector3f> target_cloud;
+        ih.getUncoloredPointCloudAsEigen(target_cloud);
+        std::vector<Eigen::Vector3f> target_landmarks;
+        target_landmarks.reserve(dataset_matrix.rows());
 
-
-        //Implementation of the expression and shape residuals
-        /*for (int i = 0; i < num_shape_params; ++i) {
-            problem.AddResidualBlock(
-                ResidualPriorIdentity::create(shape_sigmas[i]),
-                nullptr, // squared loss
-                &shape_params[i]);
+        for (int i = 0; i < dataset_matrix.rows(); ++i) {
+            Eigen::Vector3f point = dataset_matrix.row(i).transpose();  // or: Eigen::Vector3f(basel_matrix(i, 0), ...)
+            target_landmarks.push_back(point);
         }
 
-        // Add expression residuals
-        for (int i = 0; i < num_expr_params; ++i) {
-            problem.AddResidualBlock(
-                ResidualPriorExpression::create(expr_sigmas[i]),
-                nullptr, // squared loss
-                &expression_params[i]);
-        }*/
-                
+        //Source points
+        std::vector<Eigen::Vector3f> model_landmarks;
+        model_landmarks.reserve(basel_pointcloud_transformed->size());
 
+        for (const auto& point : *basel_pointcloud_transformed) {
+            model_landmarks.emplace_back(point.x, point.y, point.z);
+        }
+
+        //TODO: load model_cloud
+
+        //saveAsPLY("base_landmarks.ply", model_landmarks);
+        //saveAsPLY("target_cloud.ply", target_cloud);
+        //saveAsPLY("target_landmarks.ply", target_landmarks);
+
+        
+        EnergyFunctions energy(target_cloud, target_normals, target_landmarks, stddev_shape, ih.getCameraMatrixEigen());
+
+        //compute total
+        double total_loss = energy.computeTotalEnergy(model_landmarks, model_landmarks, shape_coeffs, 1, 0.5, 1);//!!!!use model_cloud as first parameter here model_landmarks is just a placeholder
+
+        std::cout << "Total loss: " << total_loss << std::endl;     
     }
     catch (const std::exception &e)
     {
