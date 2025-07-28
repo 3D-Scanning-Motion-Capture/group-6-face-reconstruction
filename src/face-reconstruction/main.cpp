@@ -53,6 +53,58 @@ bool saveAsPLY(const std::string& filename, const std::vector<Eigen::Vector3f>& 
     return true;
 }
 
+// Function definition from before
+void transformVector3fInverse(
+    const Eigen::Affine3f& transform,
+    std::vector<Eigen::Vector3f>& landmarks)
+{
+    Eigen::Affine3f inv_transform = transform.inverse();
+    for (auto& point : landmarks) {
+        point = inv_transform * point;
+    }
+}
+
+void transformNormalsInverse(
+    const Eigen::Affine3f& transform,
+    std::vector<Eigen::Vector3f>& normals)
+{
+    // Inverse transpose of the rotation part
+    Eigen::Matrix3f normal_transform = transform.linear().inverse().transpose();
+
+    for (auto& normal : normals) {
+        normal = normal_transform * normal;
+        normal.normalize(); // Keep unit length
+    }
+}
+
+
+void loadLandmarksFromIndexFile(
+    const fs::path& rootDir,
+    const std::vector<Eigen::Vector3f>& target_cloud,
+    std::vector<Eigen::Vector3f>& target_landmarks)
+{
+    fs::path dataDir = rootDir / "data" / "mapping_index.txt";
+    std::ifstream infile(dataDir);
+
+    if (!infile.is_open()) {
+        throw std::runtime_error("Could not open index file: " + dataDir.string());
+    }
+
+    target_landmarks.clear();
+    std::string line;
+    while (std::getline(infile, line)) {
+        if (line.empty()) continue;
+
+        int index = std::stoi(line);
+        if (index < 0 || index >= static_cast<int>(target_cloud.size())) {
+            throw std::out_of_range("Index out of bounds: " + std::to_string(index));
+        }
+
+        target_landmarks.push_back(target_cloud[index]);
+    }
+
+    std::cout << "Loaded " << target_landmarks.size() << " landmarks from index file.\n";
+}
 
 int main(int, char *[])
 {
@@ -246,29 +298,50 @@ int main(int, char *[])
         //Target points and normals
         std::vector<Eigen::Vector3f> target_normals;
         ih.getNormalsAsEigenVectors(&target_normals);
+        transformNormalsInverse(transformation, target_normals);
         std::vector<Eigen::Vector3f> target_cloud;
         ih.getUncoloredPointCloudAsEigen(target_cloud);
+        transformVector3fInverse(transformation, target_cloud);
         std::vector<Eigen::Vector3f> target_landmarks;
         target_landmarks.reserve(dataset_matrix.rows());
-
         for (int i = 0; i < dataset_matrix.rows(); ++i) {
             Eigen::Vector3f point = dataset_matrix.row(i).transpose();  // or: Eigen::Vector3f(basel_matrix(i, 0), ...)
             target_landmarks.push_back(point);
         }
+        transformVector3fInverse(transformation, target_landmarks);
 
         //Source points
         std::vector<Eigen::Vector3f> model_landmarks;
-        model_landmarks.reserve(basel_pointcloud_transformed->size());
+        /*
+        // Check that there are 3 columns
+        if (basel_matrix.cols() == 3) {
+            model_landmarks.reserve(basel_matrix.rows());
+            for (int i = 0; i < basel_matrix.rows(); ++i) {
+                model_landmarks.emplace_back(basel_matrix(i, 0), basel_matrix(i, 1), basel_matrix(i, 2));
+            }
+        } else {
+            throw std::runtime_error("Expected basel_matrix to have 3 columns for 3D points.");
+        }*/
+        
 
-        for (const auto& point : *basel_pointcloud_transformed) {
-            model_landmarks.emplace_back(point.x, point.y, point.z);
+
+        // Source Landmarks
+        pcl::PointCloud<pcl::PointXYZ>::Ptr pclPoints = h5Handler.getPoints();
+        std::vector<Eigen::Vector3f> model_cloud;
+
+        model_cloud.reserve(pclPoints->size());
+        for (const auto& point : pclPoints->points) {
+            model_cloud.emplace_back(point.x, point.y, point.z);
         }
+
+        loadLandmarksFromIndexFile(rootDir, model_cloud, model_landmarks);
 
         //TODO: load model_cloud
 
-        //saveAsPLY("base_landmarks.ply", model_landmarks);
-        //saveAsPLY("target_cloud.ply", target_cloud);
-        //saveAsPLY("target_landmarks.ply", target_landmarks);
+        saveAsPLY("model_landmarks.ply", model_landmarks);
+        saveAsPLY("target_cloud.ply", target_cloud);
+        saveAsPLY("target_landmarks.ply", target_landmarks);
+        saveAsPLY("model_cloud.ply", model_cloud);
 
         
         EnergyFunctions energy(target_cloud, target_normals, target_landmarks, stddev_shape, ih.getCameraMatrixEigen());
