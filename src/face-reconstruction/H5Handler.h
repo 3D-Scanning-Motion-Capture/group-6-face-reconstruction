@@ -75,6 +75,9 @@ public:
     
     // VertexExtractor functionality - HDF5 loading (alternative interface)
     bool loadH5Data(const std::string& h5Path);
+    bool generateMesh(pcl::PointCloud<pcl::PointXYZ>::Ptr points, std::vector<std::vector<int>> faces, pcl::PolygonMesh &mesh);
+
+    std::vector<std::vector<int>> getFaces() const { return faces; }
     
 
 private:
@@ -87,6 +90,8 @@ private:
     Eigen::VectorXd mean_expr;
     Eigen::MatrixXd basis_expr;
     Eigen::VectorXd var_expr;
+    
+    std::vector<std::vector<int>> faces;  
 
     // 3D point cloud
     pcl::PointCloud<pcl::PointXYZ>::Ptr points;
@@ -95,7 +100,6 @@ private:
     H5::DataSet dataset;
     
     // VertexExtractor compatibility - face data and dimensions
-    std::vector<std::vector<int>> faces;
     size_t nShapeComponents;
     size_t nExprComponents; 
     size_t nVertices;

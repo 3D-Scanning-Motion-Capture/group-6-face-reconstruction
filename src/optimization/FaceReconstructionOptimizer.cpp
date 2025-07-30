@@ -13,6 +13,9 @@ public:
         const Eigen::VectorXd& mean_shape,
         const Eigen::MatrixXd& basis_shape,
         const Eigen::VectorXd& var_shape,
+        const Eigen::VectorXd& mean_expr,
+        const Eigen::MatrixXd& basis_expr,
+        const Eigen::VectorXd& var_expr,
         const std::vector<Eigen::Vector3f>& target_cloud,
         const std::vector<Eigen::Vector3f>& target_normals,
         const std::vector<Eigen::Vector3f>& target_landmarks,
@@ -21,28 +24,51 @@ public:
     );
 
     // Main optimization function
-    bool optimize(Eigen::VectorXd& shape_coefficients, int max_iterations = 1000);
+    bool optimize(Eigen::VectorXd& shape_coefficients, 
+                 Eigen::VectorXd& expr_coefficients, 
+                 int max_iterations = 1000);
 
     // Public helper functions for accessing results
     std::vector<Eigen::Vector3f> extractPointsOfShape(const Eigen::VectorXd& shape) const;
-    std::vector<Eigen::Vector3f> getDeformedModelLandmarks(const Eigen::VectorXd& shape_coefficients) const;
-    Eigen::VectorXd getDeformedShape(const Eigen::VectorXd& shape_coefficients) const;
-    bool saveDeformedModelAsPLY(const Eigen::VectorXd& shape_coefficients, 
+    std::vector<Eigen::Vector3f> getDeformedModelLandmarks(const Eigen::VectorXd& shape_coefficients,
+                                                          const Eigen::VectorXd& expr_coefficients) const;
+    Eigen::VectorXd getDeformedShape(const Eigen::VectorXd& shape_coefficients,
+                                    const Eigen::VectorXd& expr_coefficients) const;
+    bool saveDeformedModelAsPLY(const Eigen::VectorXd& shape_coefficients,
+                               const Eigen::VectorXd& expr_coefficients,
                                const std::string& filename) const;
 
 private:
-    // Custom cost function using analytical derivatives
+    // Custom cost function using analytical derivatives with expression support
     class DenseCostFunction : public ceres::CostFunction {
     public:
         DenseCostFunction(const Eigen::Vector3f& target_point,
+                         const Eigen::Vector3f& target_normal,
                          const Eigen::VectorXd& mean_shape,
                          const Eigen::MatrixXd& basis_shape,
-                         int vertex_index)
-            : target_point_(target_point), mean_shape_(mean_shape),
-              basis_shape_(basis_shape), vertex_index_(vertex_index) {
+                         const Eigen::VectorXd& mean_expr,
+                         const Eigen::MatrixXd& basis_expr,
+                         int vertex_index,
+                         double point_to_point_weight = 1.0,
+                         double point_to_plane_weight = 1.0)
+            : target_point_(target_point), mean_shape_(mean_shape), basis_shape_(basis_shape),
+              mean_expr_(mean_expr), basis_expr_(basis_expr), vertex_index_(vertex_index),
+              point_to_point_weight_(point_to_point_weight),
+              point_to_plane_weight_(point_to_plane_weight) {
             
-            set_num_residuals(3);
-            mutable_parameter_block_sizes()->push_back(basis_shape.cols());
+            // Safely normalize the target normal
+            float normal_norm = target_normal.norm();
+            if (normal_norm > 1e-6f) {
+                target_normal_ = target_normal / normal_norm;
+            } else {
+                // Use default normal if invalid
+                target_normal_ = Eigen::Vector3f::UnitZ();
+            }
+            
+            // 3 residuals for point-to-point + 1 residual for point-to-plane = 4 total
+            set_num_residuals(4);
+            mutable_parameter_block_sizes()->push_back(basis_shape.cols()); // shape coefficients
+            mutable_parameter_block_sizes()->push_back(basis_expr.cols());  // expression coefficients
         }
 
         bool Evaluate(double const* const* parameters,
@@ -50,35 +76,110 @@ private:
                      double** jacobians) const override {
             
             const double* shape_coeffs = parameters[0];
-            int num_coeffs = basis_shape_.cols();
+            const double* expr_coeffs = parameters[1];
+            int num_shape_coeffs = basis_shape_.cols();
+            int num_expr_coeffs = basis_expr_.cols();
             
             // Extract mean position for this vertex
             double mean_x = mean_shape_(vertex_index_ * 3 + 0);
             double mean_y = mean_shape_(vertex_index_ * 3 + 1);
             double mean_z = mean_shape_(vertex_index_ * 3 + 2);
 
-            // Apply shape deformation: modified_shape = mean_shape + basis_shape @ coeffs
-            double deformed_x = mean_x;
-            double deformed_y = mean_y;
-            double deformed_z = mean_z;
+            // Apply shape deformation: modified_shape = mean_shape + basis_shape @ shape_coeffs
+            double shape_deformed_x = mean_x;
+            double shape_deformed_y = mean_y;
+            double shape_deformed_z = mean_z;
 
-            for (int i = 0; i < num_coeffs; ++i) {
-                deformed_x += basis_shape_(vertex_index_ * 3 + 0, i) * shape_coeffs[i];
-                deformed_y += basis_shape_(vertex_index_ * 3 + 1, i) * shape_coeffs[i];
-                deformed_z += basis_shape_(vertex_index_ * 3 + 2, i) * shape_coeffs[i];
+            for (int i = 0; i < num_shape_coeffs; ++i) {
+                shape_deformed_x += basis_shape_(vertex_index_ * 3 + 0, i) * shape_coeffs[i];
+                shape_deformed_y += basis_shape_(vertex_index_ * 3 + 1, i) * shape_coeffs[i];
+                shape_deformed_z += basis_shape_(vertex_index_ * 3 + 2, i) * shape_coeffs[i];
             }
 
-            // L2 distance to target point
-            residuals[0] = deformed_x - target_point_.x();
-            residuals[1] = deformed_y - target_point_.y();
-            residuals[2] = deformed_z - target_point_.z();
+            // Apply expression deformation: expression_offset = basis_expr @ expr_coeffs
+            double expr_offset_x = 0.0;
+            double expr_offset_y = 0.0;
+            double expr_offset_z = 0.0;
+
+            for (int i = 0; i < num_expr_coeffs; ++i) {
+                expr_offset_x += basis_expr_(vertex_index_ * 3 + 0, i) * expr_coeffs[i];
+                expr_offset_y += basis_expr_(vertex_index_ * 3 + 1, i) * expr_coeffs[i];
+                expr_offset_z += basis_expr_(vertex_index_ * 3 + 2, i) * expr_coeffs[i];
+            }
+
+            // Final deformed position: expressed_shape = mean_shape + shape_offset + expression_offset
+            double final_x = shape_deformed_x + expr_offset_x;
+            double final_y = shape_deformed_y + expr_offset_y;
+            double final_z = shape_deformed_z + expr_offset_z;
+
+            // Compute difference vector (deformed_point - target_point)
+            double diff_x = final_x - target_point_.x();
+            double diff_y = final_y - target_point_.y();
+            double diff_z = final_z - target_point_.z();
+
+            // Point-to-point residuals (weighted L2 distance)
+            residuals[0] = point_to_point_weight_ * diff_x;
+            residuals[1] = point_to_point_weight_ * diff_y;
+            residuals[2] = point_to_point_weight_ * diff_z;
+
+            // Point-to-plane residual (dot product with normal)
+            double point_to_plane_distance = diff_x * static_cast<double>(target_normal_.x()) + 
+                                            diff_y * static_cast<double>(target_normal_.y()) + 
+                                            diff_z * static_cast<double>(target_normal_.z());
+            
+            // Check for valid computation
+            if (std::isfinite(point_to_plane_distance)) {
+                residuals[3] = point_to_plane_weight_ * point_to_plane_distance;
+            } else {
+                residuals[3] = 0.0; // Set to zero if invalid
+            }
 
             // Compute jacobians if requested
-            if (jacobians != nullptr && jacobians[0] != nullptr) {
-                for (int i = 0; i < num_coeffs; ++i) {
-                    jacobians[0][0 * num_coeffs + i] = basis_shape_(vertex_index_ * 3 + 0, i); // d(res_x)/d(coeff_i)
-                    jacobians[0][1 * num_coeffs + i] = basis_shape_(vertex_index_ * 3 + 1, i); // d(res_y)/d(coeff_i)
-                    jacobians[0][2 * num_coeffs + i] = basis_shape_(vertex_index_ * 3 + 2, i); // d(res_z)/d(coeff_i)
+            if (jacobians != nullptr) {
+                // Shape coefficients jacobian (parameter block 0)
+                if (jacobians[0] != nullptr) {
+                    for (int i = 0; i < num_shape_coeffs; ++i) {
+                        // Point-to-point jacobians
+                        jacobians[0][0 * num_shape_coeffs + i] = point_to_point_weight_ * basis_shape_(vertex_index_ * 3 + 0, i);
+                        jacobians[0][1 * num_shape_coeffs + i] = point_to_point_weight_ * basis_shape_(vertex_index_ * 3 + 1, i);
+                        jacobians[0][2 * num_shape_coeffs + i] = point_to_point_weight_ * basis_shape_(vertex_index_ * 3 + 2, i);
+                        
+                        // Point-to-plane jacobian
+                        double point_to_plane_jacobian = point_to_plane_weight_ * (
+                            basis_shape_(vertex_index_ * 3 + 0, i) * static_cast<double>(target_normal_.x()) +
+                            basis_shape_(vertex_index_ * 3 + 1, i) * static_cast<double>(target_normal_.y()) +
+                            basis_shape_(vertex_index_ * 3 + 2, i) * static_cast<double>(target_normal_.z())
+                        );
+                        
+                        if (std::isfinite(point_to_plane_jacobian)) {
+                            jacobians[0][3 * num_shape_coeffs + i] = point_to_plane_jacobian;
+                        } else {
+                            jacobians[0][3 * num_shape_coeffs + i] = 0.0;
+                        }
+                    }
+                }
+
+                // Expression coefficients jacobian (parameter block 1)
+                if (jacobians[1] != nullptr) {
+                    for (int i = 0; i < num_expr_coeffs; ++i) {
+                        // Point-to-point jacobians
+                        jacobians[1][0 * num_expr_coeffs + i] = point_to_point_weight_ * basis_expr_(vertex_index_ * 3 + 0, i);
+                        jacobians[1][1 * num_expr_coeffs + i] = point_to_point_weight_ * basis_expr_(vertex_index_ * 3 + 1, i);
+                        jacobians[1][2 * num_expr_coeffs + i] = point_to_point_weight_ * basis_expr_(vertex_index_ * 3 + 2, i);
+                        
+                        // Point-to-plane jacobian
+                        double point_to_plane_jacobian = point_to_plane_weight_ * (
+                            basis_expr_(vertex_index_ * 3 + 0, i) * static_cast<double>(target_normal_.x()) +
+                            basis_expr_(vertex_index_ * 3 + 1, i) * static_cast<double>(target_normal_.y()) +
+                            basis_expr_(vertex_index_ * 3 + 2, i) * static_cast<double>(target_normal_.z())
+                        );
+                        
+                        if (std::isfinite(point_to_plane_jacobian)) {
+                            jacobians[1][3 * num_expr_coeffs + i] = point_to_plane_jacobian;
+                        } else {
+                            jacobians[1][3 * num_expr_coeffs + i] = 0.0;
+                        }
+                    }
                 }
             }
 
@@ -87,9 +188,14 @@ private:
 
     private:
         const Eigen::Vector3f target_point_;
+        Eigen::Vector3f target_normal_;
         const Eigen::VectorXd& mean_shape_;
         const Eigen::MatrixXd& basis_shape_;
+        const Eigen::VectorXd& mean_expr_;
+        const Eigen::MatrixXd& basis_expr_;
         int vertex_index_;
+        double point_to_point_weight_;
+        double point_to_plane_weight_;
     };
 
     class SparseCostFunction : public ceres::CostFunction {
@@ -97,14 +203,17 @@ private:
         SparseCostFunction(const Eigen::Vector3f& target_landmark,
                           const Eigen::VectorXd& mean_shape,
                           const Eigen::MatrixXd& basis_shape,
+                          const Eigen::VectorXd& mean_expr,
+                          const Eigen::MatrixXd& basis_expr,
                           const Eigen::Matrix3f& intrinsics,
                           int landmark_index)
             : target_landmark_(target_landmark), mean_shape_(mean_shape),
-              basis_shape_(basis_shape), intrinsics_(intrinsics), 
-              landmark_index_(landmark_index) {
+              basis_shape_(basis_shape), mean_expr_(mean_expr), basis_expr_(basis_expr),
+              intrinsics_(intrinsics), landmark_index_(landmark_index) {
             
             set_num_residuals(2);
-            mutable_parameter_block_sizes()->push_back(basis_shape.cols());
+            mutable_parameter_block_sizes()->push_back(basis_shape.cols()); // shape coefficients
+            mutable_parameter_block_sizes()->push_back(basis_expr.cols());  // expression coefficients
         }
 
         bool Evaluate(double const* const* parameters,
@@ -112,7 +221,9 @@ private:
                      double** jacobians) const override {
             
             const double* shape_coeffs = parameters[0];
-            int num_coeffs = basis_shape_.cols();
+            const double* expr_coeffs = parameters[1];
+            int num_shape_coeffs = basis_shape_.cols();
+            int num_expr_coeffs = basis_expr_.cols();
 
             // Extract mean position for this landmark
             double mean_x = mean_shape_(landmark_index_ * 3 + 0);
@@ -120,15 +231,31 @@ private:
             double mean_z = mean_shape_(landmark_index_ * 3 + 2);
 
             // Apply shape deformation
-            double deformed_x = mean_x;
-            double deformed_y = mean_y;
-            double deformed_z = mean_z;
+            double shape_deformed_x = mean_x;
+            double shape_deformed_y = mean_y;
+            double shape_deformed_z = mean_z;
 
-            for (int i = 0; i < num_coeffs; ++i) {
-                deformed_x += basis_shape_(landmark_index_ * 3 + 0, i) * shape_coeffs[i];
-                deformed_y += basis_shape_(landmark_index_ * 3 + 1, i) * shape_coeffs[i];
-                deformed_z += basis_shape_(landmark_index_ * 3 + 2, i) * shape_coeffs[i];
+            for (int i = 0; i < num_shape_coeffs; ++i) {
+                shape_deformed_x += basis_shape_(landmark_index_ * 3 + 0, i) * shape_coeffs[i];
+                shape_deformed_y += basis_shape_(landmark_index_ * 3 + 1, i) * shape_coeffs[i];
+                shape_deformed_z += basis_shape_(landmark_index_ * 3 + 2, i) * shape_coeffs[i];
             }
+
+            // Apply expression deformation
+            double expr_offset_x = 0.0;
+            double expr_offset_y = 0.0;
+            double expr_offset_z = 0.0;
+
+            for (int i = 0; i < num_expr_coeffs; ++i) {
+                expr_offset_x += basis_expr_(landmark_index_ * 3 + 0, i) * expr_coeffs[i];
+                expr_offset_y += basis_expr_(landmark_index_ * 3 + 1, i) * expr_coeffs[i];
+                expr_offset_z += basis_expr_(landmark_index_ * 3 + 2, i) * expr_coeffs[i];
+            }
+
+            // Final deformed position
+            double final_x = shape_deformed_x + expr_offset_x;
+            double final_y = shape_deformed_y + expr_offset_y;
+            double final_z = shape_deformed_z + expr_offset_z;
 
             // Project to 2D using camera intrinsics
             double fx = intrinsics_(0, 0);
@@ -137,8 +264,8 @@ private:
             double cy = intrinsics_(1, 2);
 
             // Model landmark 2D projection
-            double model_u = fx * deformed_x / deformed_z + cx;
-            double model_v = fy * deformed_y / deformed_z + cy;
+            double model_u = fx * final_x / final_z + cx;
+            double model_v = fy * final_y / final_z + cy;
 
             // Target landmark 2D projection
             double target_u = fx * target_landmark_.x() / target_landmark_.z() + cx;
@@ -149,22 +276,38 @@ private:
             residuals[1] = model_v - target_v;
 
             // Compute jacobians if requested
-            if (jacobians != nullptr && jacobians[0] != nullptr) {
-                double inv_z = 1.0 / deformed_z;
+            if (jacobians != nullptr) {
+                double inv_z = 1.0 / final_z;
                 double inv_z_sq = inv_z * inv_z;
 
-                for (int i = 0; i < num_coeffs; ++i) {
-                    double dx_dcoeff = basis_shape_(landmark_index_ * 3 + 0, i);
-                    double dy_dcoeff = basis_shape_(landmark_index_ * 3 + 1, i);
-                    double dz_dcoeff = basis_shape_(landmark_index_ * 3 + 2, i);
+                // Shape coefficients jacobian (parameter block 0)
+                if (jacobians[0] != nullptr) {
+                    for (int i = 0; i < num_shape_coeffs; ++i) {
+                        double dx_dcoeff = basis_shape_(landmark_index_ * 3 + 0, i);
+                        double dy_dcoeff = basis_shape_(landmark_index_ * 3 + 1, i);
+                        double dz_dcoeff = basis_shape_(landmark_index_ * 3 + 2, i);
 
-                    // du/dcoeff = fx * (dx_dcoeff * z - x * dz_dcoeff) / z^2
-                    double du_dcoeff = fx * (dx_dcoeff * deformed_z - deformed_x * dz_dcoeff) * inv_z_sq;
-                    // dv/dcoeff = fy * (dy_dcoeff * z - y * dz_dcoeff) / z^2
-                    double dv_dcoeff = fy * (dy_dcoeff * deformed_z - deformed_y * dz_dcoeff) * inv_z_sq;
+                        double du_dcoeff = fx * (dx_dcoeff * final_z - final_x * dz_dcoeff) * inv_z_sq;
+                        double dv_dcoeff = fy * (dy_dcoeff * final_z - final_y * dz_dcoeff) * inv_z_sq;
 
-                    jacobians[0][0 * num_coeffs + i] = du_dcoeff; // d(res_u)/d(coeff_i)
-                    jacobians[0][1 * num_coeffs + i] = dv_dcoeff; // d(res_v)/d(coeff_i)
+                        jacobians[0][0 * num_shape_coeffs + i] = du_dcoeff;
+                        jacobians[0][1 * num_shape_coeffs + i] = dv_dcoeff;
+                    }
+                }
+
+                // Expression coefficients jacobian (parameter block 1)
+                if (jacobians[1] != nullptr) {
+                    for (int i = 0; i < num_expr_coeffs; ++i) {
+                        double dx_dcoeff = basis_expr_(landmark_index_ * 3 + 0, i);
+                        double dy_dcoeff = basis_expr_(landmark_index_ * 3 + 1, i);
+                        double dz_dcoeff = basis_expr_(landmark_index_ * 3 + 2, i);
+
+                        double du_dcoeff = fx * (dx_dcoeff * final_z - final_x * dz_dcoeff) * inv_z_sq;
+                        double dv_dcoeff = fy * (dy_dcoeff * final_z - final_y * dz_dcoeff) * inv_z_sq;
+
+                        jacobians[1][0 * num_expr_coeffs + i] = du_dcoeff;
+                        jacobians[1][1 * num_expr_coeffs + i] = dv_dcoeff;
+                    }
                 }
             }
 
@@ -175,13 +318,15 @@ private:
         const Eigen::Vector3f target_landmark_;
         const Eigen::VectorXd& mean_shape_;
         const Eigen::MatrixXd& basis_shape_;
+        const Eigen::VectorXd& mean_expr_;
+        const Eigen::MatrixXd& basis_expr_;
         const Eigen::Matrix3f& intrinsics_;
         int landmark_index_;
     };
 
-    class RegularizationCostFunction : public ceres::CostFunction {
+    class ShapeRegularizationCostFunction : public ceres::CostFunction {
     public:
-        RegularizationCostFunction(double std_dev, int coeff_index, int total_coeffs)
+        ShapeRegularizationCostFunction(double std_dev, int coeff_index, int total_coeffs)
             : std_dev_(std_dev), coeff_index_(coeff_index) {
             
             set_num_residuals(1);
@@ -196,7 +341,7 @@ private:
             int num_coeffs = parameter_block_sizes()[0];
 
             // Regularization: coeff / std_dev
-            residuals[0] = shape_coeffs[coeff_index_] / std_dev_;
+            residuals[0] = 0.5  * shape_coeffs[coeff_index_] / std_dev_;
 
             // Compute jacobians if requested
             if (jacobians != nullptr && jacobians[0] != nullptr) {
@@ -205,7 +350,44 @@ private:
                     jacobians[0][i] = 0.0;
                 }
                 // Only the coefficient at coeff_index_ contributes
-                jacobians[0][coeff_index_] = 1.0 / std_dev_;
+                jacobians[0][coeff_index_] = 0.5 / std_dev_;
+            }
+
+            return true;
+        }
+
+    private:
+        double std_dev_;
+        int coeff_index_;
+    };
+
+    class ExpressionRegularizationCostFunction : public ceres::CostFunction {
+    public:
+        ExpressionRegularizationCostFunction(double std_dev, int coeff_index, int total_coeffs)
+            : std_dev_(std_dev), coeff_index_(coeff_index) {
+            
+            set_num_residuals(1);
+            mutable_parameter_block_sizes()->push_back(total_coeffs);
+        }
+
+        bool Evaluate(double const* const* parameters,
+                     double* residuals,
+                     double** jacobians) const override {
+            
+            const double* expr_coeffs = parameters[0];
+            int num_coeffs = parameter_block_sizes()[0];
+
+            // Regularization: coeff / std_dev
+            residuals[0] = 2 * expr_coeffs[coeff_index_] / std_dev_;
+
+            // Compute jacobians if requested
+            if (jacobians != nullptr && jacobians[0] != nullptr) {
+                // Initialize all jacobians to zero
+                for (int i = 0; i < num_coeffs; ++i) {
+                    jacobians[0][i] = 0.0;
+                }
+                // Only the coefficient at coeff_index_ contributes
+                jacobians[0][coeff_index_] = 2 / std_dev_;
             }
 
             return true;
@@ -220,6 +402,9 @@ private:
     const Eigen::VectorXd& mean_shape_;
     const Eigen::MatrixXd& basis_shape_;
     const Eigen::VectorXd& var_shape_;
+    const Eigen::VectorXd& mean_expr_;
+    const Eigen::MatrixXd& basis_expr_;
+    const Eigen::VectorXd& var_expr_;
     const std::vector<Eigen::Vector3f>& target_cloud_;
     const std::vector<Eigen::Vector3f>& target_normals_;
     const std::vector<Eigen::Vector3f>& target_landmarks_;
@@ -231,62 +416,105 @@ private:
                                         const std::vector<Eigen::Vector3f>& target_cloud) const;
 };
 
+
+
+
+
+// Implementation
 // Implementation
 FaceReconstructionOptimizer::FaceReconstructionOptimizer(
     const Eigen::VectorXd& mean_shape,
     const Eigen::MatrixXd& basis_shape,
     const Eigen::VectorXd& var_shape,
+    const Eigen::VectorXd& mean_expr,
+    const Eigen::MatrixXd& basis_expr,
+    const Eigen::VectorXd& var_expr,
     const std::vector<Eigen::Vector3f>& target_cloud,
     const std::vector<Eigen::Vector3f>& target_normals,
     const std::vector<Eigen::Vector3f>& target_landmarks,
     const Eigen::Matrix3f& intrinsics,
     const std::vector<int>& landmark_indices)
     : mean_shape_(mean_shape), basis_shape_(basis_shape), var_shape_(var_shape),
+      mean_expr_(mean_expr), basis_expr_(basis_expr), var_expr_(var_expr),
       target_cloud_(target_cloud), target_normals_(target_normals), 
       target_landmarks_(target_landmarks), intrinsics_(intrinsics),
       landmark_indices_(landmark_indices) {
 }
 
-bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients, int max_iterations) {
+bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients, 
+                                          Eigen::VectorXd& expr_coefficients, 
+                                          int max_iterations) {
     // Initialize shape coefficients if not already done
     if (shape_coefficients.size() != basis_shape_.cols()) {
         shape_coefficients = Eigen::VectorXd::Zero(basis_shape_.cols());
+    }
+    
+    // Initialize expression coefficients if not already done
+    if (expr_coefficients.size() != basis_expr_.cols()) {
+        expr_coefficients = Eigen::VectorXd::Zero(basis_expr_.cols());
     }
 
     // Create Ceres problem
     ceres::Problem problem;
 
     // Get current deformed model for nearest neighbor search and landmark extraction
-    Eigen::VectorXd current_deformed_shape = getDeformedShape(shape_coefficients);
+    Eigen::VectorXd current_deformed_shape = getDeformedShape(shape_coefficients, expr_coefficients);
     std::vector<Eigen::Vector3f> model_cloud = extractPointsOfShape(current_deformed_shape);
-    std::vector<Eigen::Vector3f> model_landmarks = getDeformedModelLandmarks(shape_coefficients);
+    std::vector<Eigen::Vector3f> model_landmarks = getDeformedModelLandmarks(shape_coefficients, expr_coefficients);
     
-    // 1. Dense residuals - nearest neighbor matching
+    // 1. Dense residuals - nearest neighbor matching with point-to-point and point-to-plane
     std::vector<int> nn_indices = findNearestNeighbors(model_cloud, target_cloud_);
     
     for (size_t i = 0; i < model_cloud.size(); ++i) {
         if (nn_indices[i] >= 0 && nn_indices[i] < static_cast<int>(target_cloud_.size())) {
+            // Get corresponding target normal with validation
+            Eigen::Vector3f target_normal = Eigen::Vector3f::UnitZ(); // Default normal
+            if (nn_indices[i] < static_cast<int>(target_normals_.size())) {
+                Eigen::Vector3f candidate_normal = target_normals_[nn_indices[i]];
+                // Validate the normal vector
+                if (candidate_normal.norm() > 1e-6f && std::isfinite(candidate_normal.norm())) {
+                    target_normal = candidate_normal;
+                }
+            }
+            
+            // You can adjust these weights based on your preference
+            double point_to_point_weight = 0.25;
+            double point_to_plane_weight = 1; // Reduced weight for point-to-plane initially
+            
             ceres::CostFunction* cost_function = 
-                new DenseCostFunction(target_cloud_[nn_indices[i]], mean_shape_, 
-                                    basis_shape_, static_cast<int>(i));
-            problem.AddResidualBlock(cost_function, nullptr, shape_coefficients.data());
+                new DenseCostFunction(target_cloud_[nn_indices[i]], target_normal,
+                                    mean_shape_, basis_shape_, mean_expr_, basis_expr_,
+                                    static_cast<int>(i),
+                                    point_to_point_weight, point_to_plane_weight);
+            problem.AddResidualBlock(cost_function, nullptr, 
+                                   shape_coefficients.data(), expr_coefficients.data());
         }
     }
 
     // 2. Sparse residuals - landmark matching in 2D
     for (size_t i = 0; i < target_landmarks_.size() && i < landmark_indices_.size(); ++i) {
         ceres::CostFunction* cost_function = 
-            new SparseCostFunction(target_landmarks_[i], mean_shape_, basis_shape_, 
-                                 intrinsics_, landmark_indices_[i]);
-        problem.AddResidualBlock(cost_function, nullptr, shape_coefficients.data());
+            new SparseCostFunction(target_landmarks_[i], mean_shape_, basis_shape_,
+                                 mean_expr_, basis_expr_, intrinsics_, landmark_indices_[i]);
+        ceres::LossFunction* loss = new ceres::CauchyLoss(1.0);
+        problem.AddResidualBlock(cost_function, loss, 
+                               shape_coefficients.data(), expr_coefficients.data());
     }
 
-    // 3. Regularization residuals
+    // 3. Shape regularization residuals
     for (int i = 0; i < shape_coefficients.size(); ++i) {
         double std_dev = std::sqrt(var_shape_(i));
         ceres::CostFunction* cost_function = 
-            new RegularizationCostFunction(std_dev, i, shape_coefficients.size());
+            new ShapeRegularizationCostFunction(std_dev, i, shape_coefficients.size());
         problem.AddResidualBlock(cost_function, nullptr, shape_coefficients.data());
+    }
+
+    // 4. Expression regularization residuals
+    for (int i = 0; i < expr_coefficients.size(); ++i) {
+        double std_dev = std::sqrt(var_expr_(i));
+        ceres::CostFunction* cost_function = 
+            new ExpressionRegularizationCostFunction(std_dev, i, expr_coefficients.size());
+        problem.AddResidualBlock(cost_function, nullptr, expr_coefficients.data());
     }
 
     // Configure solver
@@ -341,10 +569,11 @@ std::vector<int> FaceReconstructionOptimizer::findNearestNeighbors(
 }
 
 std::vector<Eigen::Vector3f> FaceReconstructionOptimizer::getDeformedModelLandmarks(
-    const Eigen::VectorXd& shape_coefficients) const {
+    const Eigen::VectorXd& shape_coefficients,
+    const Eigen::VectorXd& expr_coefficients) const {
     
-    // Apply deformation: modified_shape = mean_shape + basis_shape * coeffs
-    Eigen::VectorXd deformed_shape = getDeformedShape(shape_coefficients);
+    // Apply deformation: expressed_shape = mean_shape + basis_shape * shape_coeffs + basis_expr * expr_coeffs
+    Eigen::VectorXd deformed_shape = getDeformedShape(shape_coefficients, expr_coefficients);
     
     std::vector<Eigen::Vector3f> deformed_landmarks;
     deformed_landmarks.reserve(landmark_indices_.size());
@@ -364,15 +593,22 @@ std::vector<Eigen::Vector3f> FaceReconstructionOptimizer::getDeformedModelLandma
 }
 
 Eigen::VectorXd FaceReconstructionOptimizer::getDeformedShape(
-    const Eigen::VectorXd& shape_coefficients) const {
-    return mean_shape_ + basis_shape_ * shape_coefficients;
+    const Eigen::VectorXd& shape_coefficients,
+    const Eigen::VectorXd& expr_coefficients) const {
+    
+    // expressed_shape = mean_shape + basis_shape * shape_coeffs + basis_expr * expr_coeffs
+    Eigen::VectorXd shape_offset = basis_shape_ * shape_coefficients;
+    Eigen::VectorXd expr_offset = basis_expr_ * expr_coefficients;
+    
+    return mean_shape_ + shape_offset + expr_offset;
 }
 
 bool FaceReconstructionOptimizer::saveDeformedModelAsPLY(
-    const Eigen::VectorXd& shape_coefficients, 
+    const Eigen::VectorXd& shape_coefficients,
+    const Eigen::VectorXd& expr_coefficients,
     const std::string& filename) const {
     
-    Eigen::VectorXd deformed_shape = getDeformedShape(shape_coefficients);
+    Eigen::VectorXd deformed_shape = getDeformedShape(shape_coefficients, expr_coefficients);
     std::vector<Eigen::Vector3f> vertices = extractPointsOfShape(deformed_shape);
     
     std::ofstream file(filename);

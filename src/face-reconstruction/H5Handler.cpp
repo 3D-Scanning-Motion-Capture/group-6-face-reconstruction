@@ -2,6 +2,11 @@
 #include <cmath>
 #include <random>
 #include <hdf5.h>
+#include <pcl/io/ply_io.h>
+#include <pcl/point_types.h>
+#include <pcl/PolygonMesh.h>
+#include <pcl/conversions.h>
+#include <pcl/Vertices.h>
 
 bool H5Handler::initModel(const std::string &model_path)
 {
@@ -43,6 +48,22 @@ bool H5Handler::initModel(const std::string &model_path)
     readVectorDataset(file, "expression/model/mean", mean_expr);
     readMatrixDataset(file, "expression/model/pcaBasis", basis_expr);
     readVectorDataset(file, "expression/model/pcaVariance", var_expr);
+
+    // Loading faces
+    DataSet dataset_faces = file.openDataSet("shape/representer/cells");
+    hsize_t face_dims[2];
+    dataset_faces.getSpace().getSimpleExtentDims(face_dims);
+    std::vector<int> face_data(face_dims[0] * face_dims[1]);
+    dataset_faces.read(face_data.data(), PredType::NATIVE_INT);
+
+    for (size_t i = 0; i < face_dims[1]; ++i)
+    {
+        std::vector<int> face(3);
+        face[0] = face_data[i];
+        face[1] = face_data[i + face_dims[1]];
+        face[2] = face_data[i + 2 * face_dims[1]];
+        faces.push_back(face);
+    }
 
 
     return true;
@@ -529,4 +550,40 @@ void H5Handler::saveExpressionFace(const std::string& filename,
     auto expressedShape = applyExpressionModification(exprCoeffs);
     auto expressedVertices = reshapeVertices(expressedShape);
     writePly(filename, expressedVertices, faces);
+}
+
+
+
+
+bool H5Handler::generateMesh(pcl::PointCloud<pcl::PointXYZ>::Ptr points, std::vector<std::vector<int>> faces, pcl::PolygonMesh &mesh)
+{
+    if (points->empty() || faces.empty())
+    {
+        std::cerr << "Error: Empty point cloud or face list." << std::endl;
+        return false;
+    }
+
+    // Step 2: Convert to PCL PointCloud2
+    pcl::PolygonMesh new_mesh;
+    pcl::toPCLPointCloud2(*points, new_mesh.cloud);
+
+    // Step 3: Create faces
+    for (size_t i = 0; i < faces.size(); ++i) {
+
+        const auto& face = faces[i];
+        std::set<int> unique(face.begin(), face.end());
+        if(face.size() < 3 || unique.size() < 3) {
+            std::cerr << "Skipping degenerate face: " << i << "| ";;
+            for (int idx : face) std::cerr << idx << " ";
+            std::cerr << std::endl;
+            continue; // Skip degenerate faces
+        }
+
+    
+        pcl::Vertices v;
+        v.vertices = {face[0], face[1], face[2]};
+        new_mesh.polygons.push_back(v);
+    }
+    mesh = new_mesh;
+    return true;
 }

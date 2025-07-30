@@ -429,30 +429,36 @@ int main(int, char *[])
         intrinsics.at<float>(2,0), intrinsics.at<float>(2,1), intrinsics.at<float>(2,2);
 
 
+        // Create optimizer with expression support
         FaceReconstructionOptimizer optimizer(
             mean_shape, basis_shape, var_shape,
+            mean_expr, basis_expr, var_expr,
             target_cloud, target_normals, target_landmarks,
             intrinsics_eigen, landmark_indices
         );
 
-
+        // Initialize both shape and expression coefficients
         Eigen::VectorXd shape_coefficients = Eigen::VectorXd::Zero(basis_shape.cols());
-    
-        bool success = optimizer.optimize(shape_coefficients, 100);
+        Eigen::VectorXd expr_coefficients = Eigen::VectorXd::Zero(basis_expr.cols());
+
+        // Run optimization
+        bool success = optimizer.optimize(shape_coefficients, expr_coefficients, 100);
         
         cv::Mat image =  ih.getCurrentColorFrame();
         
         if (success) {
-            // Get final deformed shape
-            Eigen::VectorXd optimized_shape = optimizer.getDeformedShape(shape_coefficients);
+            // Get final deformed shape (with both shape and expression)
+            Eigen::VectorXd optimized_shape = optimizer.getDeformedShape(shape_coefficients, expr_coefficients);
             std::vector<Eigen::Vector3f> final_model_cloud = optimizer.extractPointsOfShape(optimized_shape);
             
             std::cout << "Optimization successful!" << std::endl;
+            std::cout << "Shape coefficients range: [" << shape_coefficients.minCoeff() << ", " << shape_coefficients.maxCoeff() << "]" << std::endl;
+            std::cout << "Expression coefficients range: [" << expr_coefficients.minCoeff() << ", " << expr_coefficients.maxCoeff() << "]" << std::endl;
             
-            // Save the optimized face model
-            std::string output_filename = outputDir / "optimized_face_model.ply";
-            if (optimizer.saveDeformedModelAsPLY(shape_coefficients, output_filename)) {
-                std::cout << "Successfully saved optimized face model!" << std::endl;
+            // Save the optimized face model with expression
+            std::string output_filename = outputDir / "optimized_face_model_with_expression.ply";
+            if (optimizer.saveDeformedModelAsPLY(shape_coefficients, expr_coefficients, output_filename)) {
+                std::cout << "Successfully saved optimized face model with expression!" << std::endl;
             } else {
                 std::cerr << "Failed to save face model." << std::endl;
             }
@@ -466,7 +472,7 @@ int main(int, char *[])
             }
             
             // Save transformed model in target space
-            std::string target_space_filename = outputDir / "optimized_face_model_target_space.ply";
+            std::string target_space_filename = outputDir / "optimized_face_model_target_space_with_expression.ply";
             std::ofstream target_ply_file(target_space_filename);
             if (target_ply_file.is_open()) {
                 target_ply_file << "ply\n";
@@ -483,104 +489,60 @@ int main(int, char *[])
                 target_ply_file.close();
                 std::cout << "Saved model in target space to: " << target_space_filename << std::endl;
             }
-            
-            // Project deformed mesh to 2D and render mesh structure
-            std::cout << "\n--- Projecting deformed mesh to 2D image space ---" << std::endl;
-            
-            // Use the optimized_shape directly - it already contains the mesh vertices
-            std::vector<cv::Point2f> projected_vertices;
-            int num_vertices = optimized_shape.size() / 3;
-            projected_vertices.reserve(num_vertices);
-            
-            // Transform vertices back to target space and project to 2D
-            for (int i = 0; i < num_vertices; ++i) {
-                // Extract vertex from optimized_shape
-                Eigen::Vector3f vertex_model_space(
-                    optimized_shape(i * 3 + 0),
-                    optimized_shape(i * 3 + 1), 
-                    optimized_shape(i * 3 + 2)
-                );
-                
-                // Transform to target space
-                Eigen::Vector3f vertex_target_space = transformation * vertex_model_space;
-                
-                // Project to 2D if vertex is in front of camera
-                if (vertex_target_space.z() > 0.0f) {
-                    float u = intrinsics_eigen(0, 0) * vertex_target_space.x() / vertex_target_space.z() + intrinsics_eigen(0, 2);
-                    float v = intrinsics_eigen(1, 1) * vertex_target_space.y() / vertex_target_space.z() + intrinsics_eigen(1, 2);
-                    projected_vertices.push_back(cv::Point2f(u, v));
-                } else {
-                    projected_vertices.push_back(cv::Point2f(-1, -1)); // Invalid point marker
-                }
+
+            //Store mesh
+            // Step 1: Convert Eigen points to pcl::PointCloud
+            pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+            cloud->points.reserve(final_model_cloud_target_space.size());
+
+            for (const auto& point : final_model_cloud_target_space) {
+                cloud->points.emplace_back(point.x(), point.y(), point.z());
             }
+
             
-            // Create visualization image with target image as background
-            cv::Mat visualization_image = image.clone();
-            
-            std::cout << "Image dimensions: " << image.cols << "x" << image.rows << std::endl;
-            std::cout << "Projecting deformed mesh with " << num_vertices << " vertices..." << std::endl;
-            
-            // Draw mesh using vertex connectivity from the deformed shape
-            drawMeshConnections(visualization_image, projected_vertices, image.cols, image.rows);
-            
-            // Count valid projections for reporting
-            int valid_projections = 0;
-            for (const auto& point : projected_vertices) {
-                if (point.x >= 0 && point.y >= 0 && 
-                    point.x < visualization_image.cols && point.y < visualization_image.rows) {
-                    valid_projections++;
-                }
-            }
-            
-            // Save the mesh visualization
-            std::string visualization_filename = outputDir / "mesh_projection_overlay.png";
-            cv::imwrite(visualization_filename, visualization_image);
-            
-            std::cout << "Successfully projected " << valid_projections << "/" << num_vertices << " vertices" << std::endl;
-            std::cout << "Saved mesh projection overlay to: " << visualization_filename << std::endl;
-            
-            // Save the final optimized mesh in target space as PLY
-            std::cout << "\n--- Saving final optimized mesh ---" << std::endl;
-            
-            std::string final_mesh_filename = outputDir / "final_optimized_mesh_target_space.ply";
-            std::ofstream final_ply_file(final_mesh_filename);
-            if (final_ply_file.is_open()) {
-                final_ply_file << "ply\n";
-                final_ply_file << "format ascii 1.0\n";
-                final_ply_file << "element vertex " << num_vertices << "\n";
-                final_ply_file << "property float x\n";
-                final_ply_file << "property float y\n";
-                final_ply_file << "property float z\n";
-                final_ply_file << "end_header\n";
-                
-                // Write vertices in target space
-                for (int i = 0; i < num_vertices; ++i) {
-                    // Extract vertex from optimized_shape
-                    Eigen::Vector3f vertex_model_space(
-                        optimized_shape(i * 3 + 0),
-                        optimized_shape(i * 3 + 1), 
-                        optimized_shape(i * 3 + 2)
-                    );
-                    
-                    // Transform to target space
-                    Eigen::Vector3f vertex_target_space = transformation * vertex_model_space;
-                    
-                    final_ply_file << vertex_target_space.x() << " " 
-                                << vertex_target_space.y() << " " 
-                                << vertex_target_space.z() << "\n";
-                }
-                final_ply_file.close();
-                std::cout << "Saved final optimized mesh to: " << final_mesh_filename << std::endl;
+            pcl::PolygonMesh mesh;
+            h5Handler.generateMesh(cloud, h5Handler.getFaces(), mesh);
+
+            std::string output_path = "bfm_mesh.ply";
+            if (pcl::io::savePLYFile(output_path, mesh) == 0) {
+                std::cout << "Mesh saved to: " << output_path << std::endl;
             } else {
-                std::cerr << "Failed to save final optimized mesh." << std::endl;
+                std::cerr << "Failed to save mesh to file." << std::endl;
             }
+            
+            //Store colored target point cloude
+            pcl::PointCloud<pcl::PointXYZRGB>::Ptr colored_target_cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
+            if(ih.getColoredPointCloud(colored_target_cloud)){
+                if (pcl::io::savePLYFileBinary("colored_target_cloud.ply", *colored_target_cloud) == 0) {
+                    std::cout << "Saved colored point cloud to 'colored_target_cloud.ply'" << std::endl;
+                } else {
+                    std::cerr << "Failed to save colored point cloud!" << std::endl;
+                }
+            }else{
+                std::cerr << "Failed to get colored point cloud!" << std::endl;
+            }
+            
+
+
+            
+            // Output coefficient statistics for analysis
+            std::cout << "\n--- Optimization Results Analysis ---" << std::endl;
+            std::cout << "Shape coefficients statistics:" << std::endl;
+            std::cout << "  Mean: " << shape_coefficients.mean() << std::endl;
+            std::cout << "  Std:  " << std::sqrt((shape_coefficients.array() - shape_coefficients.mean()).square().mean()) << std::endl;
+            std::cout << "  Max:  " << shape_coefficients.maxCoeff() << std::endl;
+            std::cout << "  Min:  " << shape_coefficients.minCoeff() << std::endl;
+            
+            std::cout << "Expression coefficients statistics:" << std::endl;
+            std::cout << "  Mean: " << expr_coefficients.mean() << std::endl;
+            std::cout << "  Std:  " << std::sqrt((expr_coefficients.array() - expr_coefficients.mean()).square().mean()) << std::endl;
+            std::cout << "  Max:  " << expr_coefficients.maxCoeff() << std::endl;
+            std::cout << "  Min:  " << expr_coefficients.minCoeff() << std::endl;
             
             std::cout << "\nProcessing complete!" << std::endl;
             std::cout << "Files saved:" << std::endl;
             std::cout << "- Model in model space: " << output_filename << std::endl;
             std::cout << "- Model in target space: " << target_space_filename << std::endl;
-            std::cout << "- Final optimized mesh (target space): " << final_mesh_filename << std::endl;
-            std::cout << "- 2D mesh projection overlay: " << visualization_filename << std::endl;
         }
 
         // Build optimizer
