@@ -20,7 +20,9 @@ public:
         const std::vector<Eigen::Vector3f>& target_normals,
         const std::vector<Eigen::Vector3f>& target_landmarks,
         const Eigen::Matrix3f& intrinsics,
-        const std::vector<int>& landmark_indices
+        const std::vector<int>& landmark_indices,
+        const int num_shape_coeffs_to_optimize,
+        const int num_expr_coeffs_to_optimize
     );
 
     // Main optimization function
@@ -50,11 +52,15 @@ private:
                          const Eigen::MatrixXd& basis_expr,
                          int vertex_index,
                          double point_to_point_weight = 1.0,
-                         double point_to_plane_weight = 1.0)
+                         double point_to_plane_weight = 1.0,
+                         int num_shape_coeffs_to_optimize = 199,
+                         int num_expr_coeffs_to_optimize = 100)
             : target_point_(target_point), mean_shape_(mean_shape), basis_shape_(basis_shape),
               mean_expr_(mean_expr), basis_expr_(basis_expr), vertex_index_(vertex_index),
               point_to_point_weight_(point_to_point_weight),
-              point_to_plane_weight_(point_to_plane_weight) {
+              point_to_plane_weight_(point_to_plane_weight),
+              num_shape_coeffs_to_optimize_(num_shape_coeffs_to_optimize),
+              num_expr_coeffs_to_optimize_(num_expr_coeffs_to_optimize) {
             
             // Safely normalize the target normal
             float normal_norm = target_normal.norm();
@@ -196,6 +202,8 @@ private:
         int vertex_index_;
         double point_to_point_weight_;
         double point_to_plane_weight_;
+        int num_shape_coeffs_to_optimize_;
+        int num_expr_coeffs_to_optimize_;
     };
 
     class SparseCostFunction : public ceres::CostFunction {
@@ -206,10 +214,14 @@ private:
                           const Eigen::VectorXd& mean_expr,
                           const Eigen::MatrixXd& basis_expr,
                           const Eigen::Matrix3f& intrinsics,
-                          int landmark_index)
+                          int landmark_index,
+                        int num_shape_coeffs_to_optimize = 199,
+                        int num_expr_coeffs_to_optimize = 100)
             : target_landmark_(target_landmark), mean_shape_(mean_shape),
               basis_shape_(basis_shape), mean_expr_(mean_expr), basis_expr_(basis_expr),
-              intrinsics_(intrinsics), landmark_index_(landmark_index) {
+              intrinsics_(intrinsics), landmark_index_(landmark_index),
+              num_shape_coeffs_to_optimize_(num_shape_coeffs_to_optimize),
+              num_expr_coeffs_to_optimize_(num_expr_coeffs_to_optimize) {
             
             set_num_residuals(2);
             mutable_parameter_block_sizes()->push_back(basis_shape.cols()); // shape coefficients
@@ -322,6 +334,8 @@ private:
         const Eigen::MatrixXd& basis_expr_;
         const Eigen::Matrix3f& intrinsics_;
         int landmark_index_;
+        int num_shape_coeffs_to_optimize_;
+        int num_expr_coeffs_to_optimize_;
     };
 
     class ShapeRegularizationCostFunction : public ceres::CostFunction {
@@ -410,6 +424,8 @@ private:
     const std::vector<Eigen::Vector3f>& target_landmarks_;
     const Eigen::Matrix3f& intrinsics_;
     const std::vector<int>& landmark_indices_;
+    int num_shape_coeffs_to_optimize_;
+    int num_expr_coeffs_to_optimize_; 
 
     // Helper functions
     std::vector<int> findNearestNeighbors(const std::vector<Eigen::Vector3f>& model_cloud,
@@ -433,12 +449,17 @@ FaceReconstructionOptimizer::FaceReconstructionOptimizer(
     const std::vector<Eigen::Vector3f>& target_normals,
     const std::vector<Eigen::Vector3f>& target_landmarks,
     const Eigen::Matrix3f& intrinsics,
-    const std::vector<int>& landmark_indices)
+    const std::vector<int>& landmark_indices,
+    const int num_shape_coeffs_to_optimize,
+    const int num_expr_coeffs_to_optimize
+    )
     : mean_shape_(mean_shape), basis_shape_(basis_shape), var_shape_(var_shape),
       mean_expr_(mean_expr), basis_expr_(basis_expr), var_expr_(var_expr),
       target_cloud_(target_cloud), target_normals_(target_normals), 
       target_landmarks_(target_landmarks), intrinsics_(intrinsics),
-      landmark_indices_(landmark_indices) {
+      landmark_indices_(landmark_indices),  
+    num_shape_coeffs_to_optimize_(num_shape_coeffs_to_optimize),
+    num_expr_coeffs_to_optimize_(num_expr_coeffs_to_optimize) {
 }
 
 bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients, 
@@ -479,13 +500,13 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
             
             // You can adjust these weights based on your preference
             double point_to_point_weight = 0.25;
-            double point_to_plane_weight = 1; // Reduced weight for point-to-plane initially
+            double point_to_plane_weight = 0.5; // Reduced weight for point-to-plane initially
             
             ceres::CostFunction* cost_function = 
                 new DenseCostFunction(target_cloud_[nn_indices[i]], target_normal,
                                     mean_shape_, basis_shape_, mean_expr_, basis_expr_,
                                     static_cast<int>(i),
-                                    point_to_point_weight, point_to_plane_weight);
+                                    point_to_point_weight, point_to_plane_weight, num_shape_coeffs_to_optimize_, num_expr_coeffs_to_optimize_);
             problem.AddResidualBlock(cost_function, nullptr, 
                                    shape_coefficients.data(), expr_coefficients.data());
         }
@@ -495,8 +516,8 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
     for (size_t i = 0; i < target_landmarks_.size() && i < landmark_indices_.size(); ++i) {
         ceres::CostFunction* cost_function = 
             new SparseCostFunction(target_landmarks_[i], mean_shape_, basis_shape_,
-                                 mean_expr_, basis_expr_, intrinsics_, landmark_indices_[i]);
-        ceres::LossFunction* loss = new ceres::CauchyLoss(1.0);
+                                 mean_expr_, basis_expr_, intrinsics_, landmark_indices_[i], num_shape_coeffs_to_optimize_, num_expr_coeffs_to_optimize_);
+        ceres::LossFunction* loss = new ceres::CauchyLoss(25.0);
         problem.AddResidualBlock(cost_function, loss, 
                                shape_coefficients.data(), expr_coefficients.data());
     }
@@ -595,11 +616,14 @@ std::vector<Eigen::Vector3f> FaceReconstructionOptimizer::getDeformedModelLandma
 Eigen::VectorXd FaceReconstructionOptimizer::getDeformedShape(
     const Eigen::VectorXd& shape_coefficients,
     const Eigen::VectorXd& expr_coefficients) const {
-    
-    // expressed_shape = mean_shape + basis_shape * shape_coeffs + basis_expr * expr_coeffs
-    Eigen::VectorXd shape_offset = basis_shape_ * shape_coefficients;
-    Eigen::VectorXd expr_offset = basis_expr_ * expr_coefficients;
-    
+
+    // Use only the first num_*_coeffs_to_optimize_ columns and coefficients
+    Eigen::VectorXd shape_offset = basis_shape_.leftCols(num_shape_coeffs_to_optimize_) *
+                                   shape_coefficients.head(num_shape_coeffs_to_optimize_);
+
+    Eigen::VectorXd expr_offset  = basis_expr_.leftCols(num_expr_coeffs_to_optimize_) *
+                                   expr_coefficients.head(num_expr_coeffs_to_optimize_);
+
     return mean_shape_ + shape_offset + expr_offset;
 }
 

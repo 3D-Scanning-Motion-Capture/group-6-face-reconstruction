@@ -207,7 +207,7 @@ int main(int, char *[])
     auto rootDir = fs::path(currentDir / "../../../").lexically_normal();
     auto dataDir = rootDir / "data";
     auto outputDir = rootDir / "output";
-    auto datasetDir = dataDir / "aria_talebizadeh_smile";
+    auto datasetDir = dataDir / "aria_talebizadeh_rotatemouth";
     std::cout << "Current directory: " << currentDir << std::endl;
     std::cout << "Root directory: " << rootDir << std::endl;
     std::cout << "Data directory: " << dataDir << std::endl;
@@ -232,6 +232,16 @@ int main(int, char *[])
             std::cout << "fx: " << ih.fx << ", fy: " << ih.fy << ", cx: " << ih.cx << ", cy: " << ih.cy << std::endl;
         }
         std::cout << "---------------------------------------------" << std::endl;
+
+
+        for (int i = 0; i < 29; ++i) {
+            bool result = ih.nextFrame();
+            // Optionally, check the return value
+            if (!result) {
+                std::cout << "nextFrame() returned false at iteration " << i << std::endl;
+                break;
+            }
+        }
 
         std::cout << "=== 1. Initializing Basel Face Model ===" << std::endl;
 
@@ -410,7 +420,7 @@ int main(int, char *[])
         std::vector<Eigen::Vector3f> model_cloud = extractPointsOfShape(mean_shape);
         loadLandmarksFromIndexFile(rootDir, model_cloud, model_landmarks);
 
-        //saveAsPLY("model_landmarks.ply", model_landmarks);
+        saveAsPLY("model_landmarks.ply", model_landmarks);
         //saveAsPLY("target_cloud.ply", target_cloud);
         //saveAsPLY("target_landmarks.ply", target_landmarks);
         //saveAsPLY("model_cloud.ply", model_cloud);
@@ -429,121 +439,191 @@ int main(int, char *[])
         intrinsics.at<float>(2,0), intrinsics.at<float>(2,1), intrinsics.at<float>(2,2);
 
 
-        // Create optimizer with expression support
-        FaceReconstructionOptimizer optimizer(
-            mean_shape, basis_shape, var_shape,
-            mean_expr, basis_expr, var_expr,
-            target_cloud, target_normals, target_landmarks,
-            intrinsics_eigen, landmark_indices
-        );
-
-        // Initialize both shape and expression coefficients
-        Eigen::VectorXd shape_coefficients = Eigen::VectorXd::Zero(basis_shape.cols());
-        Eigen::VectorXd expr_coefficients = Eigen::VectorXd::Zero(basis_expr.cols());
-
-        // Run optimization
-        bool success = optimizer.optimize(shape_coefficients, expr_coefficients, 100);
         
-        cv::Mat image =  ih.getCurrentColorFrame();
+    // Create optimizer with expression support and selective coefficient optimization
+    // Example: optimize first 80 shape coefficients and first 40 expression coefficients
+    int num_shape_coeffs_to_optimize = 80;   // Optimize first 80 shape coefficients
+    int num_expr_coeffs_to_optimize = 40;    // Optimize first 40 expression coefficients
+
+    FaceReconstructionOptimizer optimizer(
+        mean_shape, basis_shape, var_shape,
+        mean_expr, basis_expr, var_expr,
+        target_cloud, target_normals, target_landmarks,
+        intrinsics_eigen, landmark_indices,
+        num_shape_coeffs_to_optimize,    // New parameter
+        num_expr_coeffs_to_optimize      // New parameter
+    );
+
+    // Initialize both shape and expression coefficients
+    Eigen::VectorXd shape_coefficients = Eigen::VectorXd::Zero(basis_shape.cols());
+    Eigen::VectorXd expr_coefficients = Eigen::VectorXd::Zero(basis_expr.cols());
+
+    // Run optimization
+    bool success = optimizer.optimize(shape_coefficients, expr_coefficients, 100);
+
+    cv::Mat image = ih.getCurrentColorFrame();
+
+    if (success) {
+        // Get final deformed shape (with both shape and expression)
+        Eigen::VectorXd optimized_shape = optimizer.getDeformedShape(shape_coefficients, expr_coefficients);
+        std::vector<Eigen::Vector3f> final_model_cloud = optimizer.extractPointsOfShape(optimized_shape);
+
+        std::vector<Eigen::Vector3f> optimized_model_landmarks = optimizer.getDeformedModelLandmarks(shape_coefficients, expr_coefficients);
+
         
-        if (success) {
-            // Get final deformed shape (with both shape and expression)
-            Eigen::VectorXd optimized_shape = optimizer.getDeformedShape(shape_coefficients, expr_coefficients);
-            std::vector<Eigen::Vector3f> final_model_cloud = optimizer.extractPointsOfShape(optimized_shape);
-            
-            std::cout << "Optimization successful!" << std::endl;
-            std::cout << "Shape coefficients range: [" << shape_coefficients.minCoeff() << ", " << shape_coefficients.maxCoeff() << "]" << std::endl;
-            std::cout << "Expression coefficients range: [" << expr_coefficients.minCoeff() << ", " << expr_coefficients.maxCoeff() << "]" << std::endl;
-            
-            // Save the optimized face model with expression
-            std::string output_filename = outputDir / "optimized_face_model_with_expression.ply";
-            if (optimizer.saveDeformedModelAsPLY(shape_coefficients, expr_coefficients, output_filename)) {
-                std::cout << "Successfully saved optimized face model with expression!" << std::endl;
-            } else {
-                std::cerr << "Failed to save face model." << std::endl;
-            }
-            
-            // Transform optimized model back to target space
-            std::cout << "\n--- Transforming model back to target space ---" << std::endl;
-            
-            std::vector<Eigen::Vector3f> final_model_cloud_target_space = final_model_cloud;
-            for (auto& point : final_model_cloud_target_space) {
-                point = transformation * point;  // Apply forward transform to go back to target space
-            }
-            
-            // Save transformed model in target space
-            std::string target_space_filename = outputDir / "optimized_face_model_target_space_with_expression.ply";
-            std::ofstream target_ply_file(target_space_filename);
-            if (target_ply_file.is_open()) {
-                target_ply_file << "ply\n";
-                target_ply_file << "format ascii 1.0\n";
-                target_ply_file << "element vertex " << final_model_cloud_target_space.size() << "\n";
-                target_ply_file << "property float x\n";
-                target_ply_file << "property float y\n";
-                target_ply_file << "property float z\n";
-                target_ply_file << "end_header\n";
-                
-                for (const auto& vertex : final_model_cloud_target_space) {
-                    target_ply_file << vertex.x() << " " << vertex.y() << " " << vertex.z() << "\n";
-                }
-                target_ply_file.close();
-                std::cout << "Saved model in target space to: " << target_space_filename << std::endl;
-            }
-
-            //Store mesh
-            // Step 1: Convert Eigen points to pcl::PointCloud
-            pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
-            cloud->points.reserve(final_model_cloud_target_space.size());
-
-            for (const auto& point : final_model_cloud_target_space) {
-                cloud->points.emplace_back(point.x(), point.y(), point.z());
-            }
-
-            
-            pcl::PolygonMesh mesh;
-            h5Handler.generateMesh(cloud, h5Handler.getFaces(), mesh);
-
-            std::string output_path = "bfm_mesh.ply";
-            if (pcl::io::savePLYFile(output_path, mesh) == 0) {
-                std::cout << "Mesh saved to: " << output_path << std::endl;
-            } else {
-                std::cerr << "Failed to save mesh to file." << std::endl;
-            }
-            
-            //Store colored target point cloude
-            pcl::PointCloud<pcl::PointXYZRGB>::Ptr colored_target_cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
-            if(ih.getColoredPointCloud(colored_target_cloud)){
-                if (pcl::io::savePLYFileBinary("colored_target_cloud.ply", *colored_target_cloud) == 0) {
-                    std::cout << "Saved colored point cloud to 'colored_target_cloud.ply'" << std::endl;
-                } else {
-                    std::cerr << "Failed to save colored point cloud!" << std::endl;
-                }
-            }else{
-                std::cerr << "Failed to get colored point cloud!" << std::endl;
-            }
-            
-
-
-            
-            // Output coefficient statistics for analysis
-            std::cout << "\n--- Optimization Results Analysis ---" << std::endl;
-            std::cout << "Shape coefficients statistics:" << std::endl;
-            std::cout << "  Mean: " << shape_coefficients.mean() << std::endl;
-            std::cout << "  Std:  " << std::sqrt((shape_coefficients.array() - shape_coefficients.mean()).square().mean()) << std::endl;
-            std::cout << "  Max:  " << shape_coefficients.maxCoeff() << std::endl;
-            std::cout << "  Min:  " << shape_coefficients.minCoeff() << std::endl;
-            
-            std::cout << "Expression coefficients statistics:" << std::endl;
-            std::cout << "  Mean: " << expr_coefficients.mean() << std::endl;
-            std::cout << "  Std:  " << std::sqrt((expr_coefficients.array() - expr_coefficients.mean()).square().mean()) << std::endl;
-            std::cout << "  Max:  " << expr_coefficients.maxCoeff() << std::endl;
-            std::cout << "  Min:  " << expr_coefficients.minCoeff() << std::endl;
-            
-            std::cout << "\nProcessing complete!" << std::endl;
-            std::cout << "Files saved:" << std::endl;
-            std::cout << "- Model in model space: " << output_filename << std::endl;
-            std::cout << "- Model in target space: " << target_space_filename << std::endl;
+        
+        std::cout << "Optimization successful!" << std::endl;
+        std::cout << "Shape coefficients range: [" << shape_coefficients.minCoeff() << ", " << shape_coefficients.maxCoeff() << "]" << std::endl;
+        std::cout << "Expression coefficients range: [" << expr_coefficients.minCoeff() << ", " << expr_coefficients.maxCoeff() << "]" << std::endl;
+        
+        // Print statistics for optimized vs fixed coefficients
+        std::cout << "\n--- Coefficient Analysis ---" << std::endl;
+        std::cout << "Optimized shape coefficients (first " << num_shape_coeffs_to_optimize << "):" << std::endl;
+        if (num_shape_coeffs_to_optimize > 0) {
+            Eigen::VectorXd optimized_shape_coeffs = shape_coefficients.head(num_shape_coeffs_to_optimize);
+            std::cout << "  Range: [" << optimized_shape_coeffs.minCoeff() << ", " << optimized_shape_coeffs.maxCoeff() << "]" << std::endl;
+            std::cout << "  Mean: " << optimized_shape_coeffs.mean() << std::endl;
+            std::cout << "  Std: " << std::sqrt((optimized_shape_coeffs.array() - optimized_shape_coeffs.mean()).square().mean()) << std::endl;
         }
+        
+        std::cout << "Fixed shape coefficients (remaining " << (basis_shape.cols() - num_shape_coeffs_to_optimize) << "):" << std::endl;
+        if (basis_shape.cols() > num_shape_coeffs_to_optimize) {
+            Eigen::VectorXd fixed_shape_coeffs = shape_coefficients.tail(basis_shape.cols() - num_shape_coeffs_to_optimize);
+            std::cout << "  Range: [" << fixed_shape_coeffs.minCoeff() << ", " << fixed_shape_coeffs.maxCoeff() << "]" << std::endl;
+            std::cout << "  Mean: " << fixed_shape_coeffs.mean() << std::endl;
+        }
+        
+        std::cout << "Optimized expression coefficients (first " << num_expr_coeffs_to_optimize << "):" << std::endl;
+        if (num_expr_coeffs_to_optimize > 0) {
+            Eigen::VectorXd optimized_expr_coeffs = expr_coefficients.head(num_expr_coeffs_to_optimize);
+            std::cout << "  Range: [" << optimized_expr_coeffs.minCoeff() << ", " << optimized_expr_coeffs.maxCoeff() << "]" << std::endl;
+            std::cout << "  Mean: " << optimized_expr_coeffs.mean() << std::endl;
+            std::cout << "  Std: " << std::sqrt((optimized_expr_coeffs.array() - optimized_expr_coeffs.mean()).square().mean()) << std::endl;
+        }
+        
+        std::cout << "Fixed expression coefficients (remaining " << (basis_expr.cols() - num_expr_coeffs_to_optimize) << "):" << std::endl;
+        if (basis_expr.cols() > num_expr_coeffs_to_optimize) {
+            Eigen::VectorXd fixed_expr_coeffs = expr_coefficients.tail(basis_expr.cols() - num_expr_coeffs_to_optimize);
+            std::cout << "  Range: [" << fixed_expr_coeffs.minCoeff() << ", " << fixed_expr_coeffs.maxCoeff() << "]" << std::endl;
+            std::cout << "  Mean: " << fixed_expr_coeffs.mean() << std::endl;
+        }
+        
+        // Save the optimized face model with expression
+        std::string output_filename = outputDir / "optimized_face_model_with_expression.ply";
+        if (optimizer.saveDeformedModelAsPLY(shape_coefficients, expr_coefficients, output_filename)) {
+            std::cout << "Successfully saved optimized face model with expression!" << std::endl;
+        } else {
+            std::cerr << "Failed to save face model." << std::endl;
+        }
+        
+        // Transform optimized model back to target space
+        std::cout << "\n--- Transforming model back to target space ---" << std::endl;
+        
+        std::vector<Eigen::Vector3f> final_model_cloud_target_space = final_model_cloud;
+        for (auto& point : final_model_cloud_target_space) {
+            point = transformation * point;  // Apply forward transform to go back to target space
+        }
+
+        std::vector<Eigen::Vector3f> final_model_landmarks_target_space = optimized_model_landmarks;
+        for (auto& point : final_model_landmarks_target_space) {
+            point = transformation * point;  // Apply forward transform to go back to target space
+        }
+
+
+
+        
+        // Save transformed model in target space
+        std::string target_space_filename = outputDir / "optimized_face_model_target_space_with_expression.ply";
+        std::ofstream target_ply_file(target_space_filename);
+        if (target_ply_file.is_open()) {
+            target_ply_file << "ply\n";
+            target_ply_file << "format ascii 1.0\n";
+            target_ply_file << "element vertex " << final_model_cloud_target_space.size() << "\n";
+            target_ply_file << "property float x\n";
+            target_ply_file << "property float y\n";
+            target_ply_file << "property float z\n";
+            target_ply_file << "end_header\n";
+            
+            for (const auto& vertex : final_model_cloud_target_space) {
+                target_ply_file << vertex.x() << " " << vertex.y() << " " << vertex.z() << "\n";
+            }
+            target_ply_file.close();
+            std::cout << "Saved model in target space to: " << target_space_filename << std::endl;
+        }
+
+
+        // Save transformed model in target space
+        std::string target_space_landmarks_filename = outputDir / "final_model_landmarks_target_space.ply";
+        std::ofstream target_lmrk_ply_file(target_space_landmarks_filename);
+        if (target_lmrk_ply_file.is_open()) {
+            target_lmrk_ply_file << "ply\n";
+            target_lmrk_ply_file << "format ascii 1.0\n";
+            target_lmrk_ply_file << "element vertex " << final_model_landmarks_target_space.size() << "\n";
+            target_lmrk_ply_file << "property float x\n";
+            target_lmrk_ply_file << "property float y\n";
+            target_lmrk_ply_file << "property float z\n";
+            target_lmrk_ply_file << "end_header\n";
+            
+            for (const auto& vertex : final_model_landmarks_target_space) {
+                target_lmrk_ply_file << vertex.x() << " " << vertex.y() << " " << vertex.z() << "\n";
+            }
+            target_lmrk_ply_file.close();
+            std::cout << "Saved model in target space to: " << target_space_landmarks_filename << std::endl;
+        }
+
+
+
+        //Store mesh
+        // Step 1: Convert Eigen points to pcl::PointCloud
+        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+        cloud->points.reserve(final_model_cloud_target_space.size());
+
+        for (const auto& point : final_model_cloud_target_space) {
+            cloud->points.emplace_back(point.x(), point.y(), point.z());
+        }
+
+        
+        pcl::PolygonMesh mesh;
+        h5Handler.generateMesh(cloud, h5Handler.getFaces(), mesh);
+
+        std::string output_path = "bfm_mesh.ply";
+        if (pcl::io::savePLYFile(output_path, mesh) == 0) {
+            std::cout << "Mesh saved to: " << output_path << std::endl;
+        } else {
+            std::cerr << "Failed to save mesh to file." << std::endl;
+        }
+        
+        //Store colored target point cloud
+        pcl::PointCloud<pcl::PointXYZRGB>::Ptr colored_target_cloud(new pcl::PointCloud<pcl::PointXYZRGB>());
+        if(ih.getColoredPointCloud(colored_target_cloud)){
+            if (pcl::io::savePLYFileBinary("colored_target_cloud.ply", *colored_target_cloud) == 0) {
+                std::cout << "Saved colored point cloud to 'colored_target_cloud.ply'" << std::endl;
+            } else {
+                std::cerr << "Failed to save colored point cloud!" << std::endl;
+            }
+        }else{
+            std::cerr << "Failed to get colored point cloud!" << std::endl;
+        }
+        
+        // Output coefficient statistics for analysis
+        std::cout << "\n--- Optimization Results Analysis ---" << std::endl;
+        std::cout << "Shape coefficients statistics:" << std::endl;
+        std::cout << "  Mean: " << shape_coefficients.mean() << std::endl;
+        std::cout << "  Std:  " << std::sqrt((shape_coefficients.array() - shape_coefficients.mean()).square().mean()) << std::endl;
+        std::cout << "  Max:  " << shape_coefficients.maxCoeff() << std::endl;
+        std::cout << "  Min:  " << shape_coefficients.minCoeff() << std::endl;
+        
+        std::cout << "Expression coefficients statistics:" << std::endl;
+        std::cout << "  Mean: " << expr_coefficients.mean() << std::endl;
+        std::cout << "  Std:  " << std::sqrt((expr_coefficients.array() - expr_coefficients.mean()).square().mean()) << std::endl;
+        std::cout << "  Max:  " << expr_coefficients.maxCoeff() << std::endl;
+        std::cout << "  Min:  " << expr_coefficients.minCoeff() << std::endl;
+        
+        std::cout << "\nProcessing complete!" << std::endl;
+        std::cout << "Files saved:" << std::endl;
+        std::cout << "- Model in model space: " << output_filename << std::endl;
+        std::cout << "- Model in target space: " << target_space_filename << std::endl;
+    }
 
         // Build optimizer
         //FaceOptimizer optimizer(mean_shape, basis_shape, var_shape, intrinsics);
