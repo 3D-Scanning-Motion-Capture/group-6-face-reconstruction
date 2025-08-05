@@ -604,7 +604,7 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
             new SparseCostFunction(target_landmarks_[i], mean_shape_, basis_shape_,
                                  mean_expr_, basis_expr_, intrinsics_, landmark_indices_[i], 
                                  num_shape_coeffs_to_optimize_, num_expr_coeffs_to_optimize_);
-        ceres::LossFunction* loss = new ceres::CauchyLoss(25.0);
+        ceres::LossFunction* loss = new ceres::CauchyLoss(40.0);
         problem.AddResidualBlock(cost_function, loss, 
                                shape_coefficients.data(), expr_coefficients.data());
     }

@@ -64,6 +64,8 @@ public:
     
     bool saveColoredTargetCloud(const fs::path& output_path);
 
+
+
     // Getters for inspection
     const Eigen::Affine3f& getTransformation() const { return transformation_; }
     const ImageHandler& getImageHandler() const { return image_handler_; }
@@ -104,6 +106,14 @@ private:
                                  std::vector<Eigen::Vector3f>& vectors);
     void transformNormalsInverse(const Eigen::Affine3f& transform,
                                 std::vector<Eigen::Vector3f>& normals);
+
+        // Mesh orientation fix methods
+    bool fixFaceWindingOrder(pcl::PolygonMesh& mesh);
+    bool fixFaceOrientationConsistency(pcl::PolygonMesh& mesh);
+    bool validateAndSmoothMesh(pcl::PolygonMesh& mesh);
+    bool checkAndFixAdjacentFace(const pcl::PolygonMesh& mesh, 
+                                size_t face1_idx, size_t face2_idx,
+                                uint32_t shared_v1, uint32_t shared_v2);
     
     void log(const std::string& message);
 };
@@ -331,6 +341,231 @@ bool FaceReconstructionPipeline::optimizeCoefficients(Eigen::VectorXd* shape_coe
     return success;
 }
 
+bool FaceReconstructionPipeline::validateAndSmoothMesh(pcl::PolygonMesh& mesh) {
+    log("Validating and smoothing mesh...");
+    
+    pcl::PointCloud<pcl::PointXYZ>::Ptr vertices(new pcl::PointCloud<pcl::PointXYZ>);
+    pcl::fromPCLPointCloud2(mesh.cloud, *vertices);
+    
+    // Remove degenerate faces
+    std::vector<pcl::Vertices> valid_polygons;
+    int removed_faces = 0;
+    
+    for (const auto& polygon : mesh.polygons) {
+        if (polygon.vertices.size() != 3) continue;
+        
+        uint32_t v0 = polygon.vertices[0];
+        uint32_t v1 = polygon.vertices[1];
+        uint32_t v2 = polygon.vertices[2];
+        
+        if (v0 >= vertices->size() || v1 >= vertices->size() || v2 >= vertices->size()) {
+            removed_faces++;
+            continue;
+        }
+        
+        // Check for degenerate triangles
+        pcl::PointXYZ p0 = vertices->points[v0];
+        pcl::PointXYZ p1 = vertices->points[v1];
+        pcl::PointXYZ p2 = vertices->points[v2];
+        
+        Eigen::Vector3f edge1(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
+        Eigen::Vector3f edge2(p2.x - p0.x, p2.y - p0.y, p2.z - p0.z);
+        
+        float area = edge1.cross(edge2).norm() * 0.5f;
+        if (area > 1e-8f) { // Keep non-degenerate faces
+            valid_polygons.push_back(polygon);
+        } else {
+            removed_faces++;
+        }
+    }
+    
+    mesh.polygons = valid_polygons;
+    log("Removed " + std::to_string(removed_faces) + " degenerate faces");
+    
+    return true;
+}
+
+bool FaceReconstructionPipeline::checkAndFixAdjacentFace(const pcl::PolygonMesh& mesh, 
+                                                        size_t face1_idx, size_t face2_idx,
+                                                        uint32_t shared_v1, uint32_t shared_v2) {
+    // Find the shared edge orientation in both faces
+    const auto& face1 = mesh.polygons[face1_idx];
+    const auto& face2 = mesh.polygons[face2_idx];
+    
+    // Find edge direction in face1
+    int edge_dir_face1 = 0; // 1 for v1->v2, -1 for v2->v1
+    for (size_t i = 0; i < 3; ++i) {
+        uint32_t curr = face1.vertices[i];
+        uint32_t next = face1.vertices[(i + 1) % 3];
+        
+        if (curr == shared_v1 && next == shared_v2) {
+            edge_dir_face1 = 1;
+            break;
+        } else if (curr == shared_v2 && next == shared_v1) {
+            edge_dir_face1 = -1;
+            break;
+        }
+    }
+    
+    // Find edge direction in face2
+    int edge_dir_face2 = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        uint32_t curr = face2.vertices[i];
+        uint32_t next = face2.vertices[(i + 1) % 3];
+        
+        if (curr == shared_v1 && next == shared_v2) {
+            edge_dir_face2 = 1;
+            break;
+        } else if (curr == shared_v2 && next == shared_v1) {
+            edge_dir_face2 = -1;
+            break;
+        }
+    }
+    
+    // For consistent orientation, adjacent faces should have opposite edge directions
+    return (edge_dir_face1 == edge_dir_face2);
+}
+
+bool FaceReconstructionPipeline::fixFaceOrientationConsistency(pcl::PolygonMesh& mesh) {
+    log("Fixing face orientation consistency...");
+    
+    if (mesh.polygons.empty()) return false;
+    
+    std::vector<bool> visited(mesh.polygons.size(), false);
+    
+    // Build edge-to-face adjacency
+    std::map<std::pair<uint32_t, uint32_t>, std::vector<size_t>> edge_to_faces;
+    
+    for (size_t face_idx = 0; face_idx < mesh.polygons.size(); ++face_idx) {
+        if (mesh.polygons[face_idx].vertices.size() != 3) continue;
+        
+        for (size_t i = 0; i < 3; ++i) {
+            uint32_t v1 = mesh.polygons[face_idx].vertices[i];
+            uint32_t v2 = mesh.polygons[face_idx].vertices[(i + 1) % 3];
+            
+            auto edge = std::make_pair(std::min(v1, v2), std::max(v1, v2));
+            edge_to_faces[edge].push_back(face_idx);
+        }
+    }
+    
+    // Propagate orientation starting from first face
+    std::queue<size_t> to_process;
+    if (!mesh.polygons.empty()) {
+        visited[0] = true;
+        to_process.push(0);
+    }
+    
+    int flipped_faces = 0;
+    
+    while (!to_process.empty()) {
+        size_t current_face = to_process.front();
+        to_process.pop();
+        
+        if (mesh.polygons[current_face].vertices.size() != 3) continue;
+        
+        // Check all edges of current face
+        for (size_t edge_idx = 0; edge_idx < 3; ++edge_idx) {
+            uint32_t v1 = mesh.polygons[current_face].vertices[edge_idx];
+            uint32_t v2 = mesh.polygons[current_face].vertices[(edge_idx + 1) % 3];
+            
+            auto edge = std::make_pair(std::min(v1, v2), std::max(v1, v2));
+            
+            // Find adjacent faces sharing this edge
+            for (size_t adj_face_idx : edge_to_faces[edge]) {
+                if (adj_face_idx == current_face || visited[adj_face_idx]) continue;
+                if (mesh.polygons[adj_face_idx].vertices.size() != 3) continue;
+                
+                // Check if adjacent face has consistent orientation
+                bool need_flip = checkAndFixAdjacentFace(mesh, current_face, adj_face_idx, v1, v2);
+                
+                if (need_flip) {
+                    // Flip the adjacent face
+                    std::swap(mesh.polygons[adj_face_idx].vertices[1], 
+                            mesh.polygons[adj_face_idx].vertices[2]);
+                    flipped_faces++;
+                }
+                
+                visited[adj_face_idx] = true;
+                to_process.push(adj_face_idx);
+            }
+        }
+    }
+    
+    log("Flipped " + std::to_string(flipped_faces) + " faces for consistency");
+    return true;
+}
+
+// Mesh orientation fix implementations
+bool FaceReconstructionPipeline::fixFaceWindingOrder(pcl::PolygonMesh& mesh) {
+    log("Fixing face winding order...");
+    
+    // Convert mesh to point cloud for normal computation
+    pcl::PointCloud<pcl::PointXYZ>::Ptr vertices(new pcl::PointCloud<pcl::PointXYZ>);
+    pcl::fromPCLPointCloud2(mesh.cloud, *vertices);
+    
+    // Compute normals
+    pcl::PointCloud<pcl::Normal>::Ptr normals(new pcl::PointCloud<pcl::Normal>);
+    pcl::NormalEstimation<pcl::PointXYZ, pcl::Normal> normal_estimator;
+    pcl::search::KdTree<pcl::PointXYZ>::Ptr tree(new pcl::search::KdTree<pcl::PointXYZ>());
+    
+    normal_estimator.setInputCloud(vertices);
+    normal_estimator.setSearchMethod(tree);
+    normal_estimator.setKSearch(20);
+    normal_estimator.compute(*normals);
+    
+    int flipped_faces = 0;
+    
+    // Check and fix each face
+    for (size_t i = 0; i < mesh.polygons.size(); ++i) {
+        if (mesh.polygons[i].vertices.size() != 3) continue;
+        
+        uint32_t v0_idx = mesh.polygons[i].vertices[0];
+        uint32_t v1_idx = mesh.polygons[i].vertices[1];
+        uint32_t v2_idx = mesh.polygons[i].vertices[2];
+        
+        if (v0_idx >= vertices->size() || v1_idx >= vertices->size() || v2_idx >= vertices->size()) {
+            continue;
+        }
+        
+        pcl::PointXYZ v0 = vertices->points[v0_idx];
+        pcl::PointXYZ v1 = vertices->points[v1_idx];
+        pcl::PointXYZ v2 = vertices->points[v2_idx];
+        
+        // Compute face normal using cross product
+        Eigen::Vector3f edge1(v1.x - v0.x, v1.y - v0.y, v1.z - v0.z);
+        Eigen::Vector3f edge2(v2.x - v0.x, v2.y - v0.y, v2.z - v0.z);
+        Eigen::Vector3f face_normal = edge1.cross(edge2).normalized();
+        
+        // Get average vertex normal for this face
+        Eigen::Vector3f avg_vertex_normal(0, 0, 0);
+        if (v0_idx < normals->size() && v1_idx < normals->size() && v2_idx < normals->size()) {
+            avg_vertex_normal += Eigen::Vector3f(normals->points[v0_idx].normal_x,
+                                                normals->points[v0_idx].normal_y,
+                                                normals->points[v0_idx].normal_z);
+            avg_vertex_normal += Eigen::Vector3f(normals->points[v1_idx].normal_x,
+                                                normals->points[v1_idx].normal_y,
+                                                normals->points[v1_idx].normal_z);
+            avg_vertex_normal += Eigen::Vector3f(normals->points[v2_idx].normal_x,
+                                                normals->points[v2_idx].normal_y,
+                                                normals->points[v2_idx].normal_z);
+            avg_vertex_normal /= 3.0f;
+            avg_vertex_normal.normalize();
+            
+            // Check if face normal and vertex normal are pointing in opposite directions
+            float dot_product = face_normal.dot(avg_vertex_normal);
+            if (dot_product < 0) {
+                // Flip the face by swapping two vertices
+                std::swap(mesh.polygons[i].vertices[1], mesh.polygons[i].vertices[2]);
+                flipped_faces++;
+            }
+        }
+    }
+    
+    log("Flipped " + std::to_string(flipped_faces) + " faces out of " + std::to_string(mesh.polygons.size()));
+    return true;
+}
+
+
 bool FaceReconstructionPipeline::saveDeformedMesh(const Eigen::VectorXd& shape_coefficients,
                                                  const Eigen::VectorXd& expr_coefficients,
                                                  const fs::path& output_path) {
@@ -342,8 +577,12 @@ bool FaceReconstructionPipeline::saveDeformedMesh(const Eigen::VectorXd& shape_c
     log("=== Saving Deformed Mesh ===");
     
     try {
-        // Get deformed shape in model space
-        Eigen::VectorXd optimized_shape = optimizer_->getDeformedShape(shape_coefficients, expr_coefficients);
+        // Get deformed shape in model space with coefficient bounds
+        Eigen::VectorXd bounded_shape_coeffs = shape_coefficients;
+        Eigen::VectorXd bounded_expr_coeffs = expr_coefficients;
+        
+    
+        Eigen::VectorXd optimized_shape = optimizer_->getDeformedShape(bounded_shape_coeffs, bounded_expr_coeffs);
         std::vector<Eigen::Vector3f> final_model_cloud = optimizer_->extractPointsOfShape(optimized_shape);
         
         // Transform back to target space
@@ -360,9 +599,15 @@ bool FaceReconstructionPipeline::saveDeformedMesh(const Eigen::VectorXd& shape_c
             cloud->points.emplace_back(point.x(), point.y(), point.z());
         }
         
-        // Generate and save mesh
+        // Generate mesh
         pcl::PolygonMesh mesh;
         h5_handler_.generateMesh(cloud, h5_handler_.getFaces(), mesh);
+        
+        // Apply mesh orientation fixes
+        log("Applying mesh orientation fixes...");
+        validateAndSmoothMesh(mesh);
+        fixFaceWindingOrder(mesh);
+        fixFaceOrientationConsistency(mesh);
         
         if (pcl::io::savePLYFile(output_path.string(), mesh) == 0) {
             log("Mesh saved to: " + output_path.string());
@@ -431,10 +676,16 @@ bool FaceReconstructionPipeline::saveBackprojectedFaceTo2D(
         pcl::PolygonMesh mesh;
         h5_handler_.generateMesh(cloud, h5_handler_.getFaces(), mesh);
 
+        // 🔹 Apply the same mesh validation/orientation fixes as in saveDeformedMesh
+        log("Applying mesh orientation fixes for 2D backprojection...");
+        validateAndSmoothMesh(mesh);
+        fixFaceWindingOrder(mesh);
+        fixFaceOrientationConsistency(mesh);
+
         pcl::PointCloud<pcl::PointXYZ> mesh_vertices;
         pcl::fromPCLPointCloud2(mesh.cloud, mesh_vertices);
 
-        // 4. Compute per-vertex normals
+        // 4. Compute per-vertex normals (same as before)...
         std::vector<Eigen::Vector3f> vertexNormals(mesh_vertices.size(), Eigen::Vector3f::Zero());
 
         for (const auto& polygon : mesh.polygons) {
@@ -465,7 +716,7 @@ bool FaceReconstructionPipeline::saveBackprojectedFaceTo2D(
         for (auto& n : vertexNormals)
             n.normalize();
 
-        // 5. Prepare for shading and overlay
+        // 5. Continue with shading and 2D overlay as before...
         cv::Mat colorFrame = image_handler_.getCurrentColorFrame();
         cv::Mat overlay = colorFrame.clone();
         cv::Mat cameraMatrix = image_handler_.getCameraMatrix(); // CV_32F
@@ -482,13 +733,11 @@ bool FaceReconstructionPipeline::saveBackprojectedFaceTo2D(
             );
         };
 
-        // Lighting setup
         Eigen::Vector3f lightDir(0.0f, -0.3f, 1.0f);
         lightDir.normalize();
-        float ambient = 0.3f;
-        float diffuse = 0.7f;
+        float ambient = 0.25f;
+        float diffuse = 0.5f;
 
-        // 6. Loop over polygons for Gouraud shading
         for (const auto& polygon : mesh.polygons) {
             std::vector<cv::Point> pts2D;
             std::vector<int> intensities;
@@ -515,9 +764,8 @@ bool FaceReconstructionPipeline::saveBackprojectedFaceTo2D(
             }
         }
 
-        // 7. Blend overlay with original
         cv::Mat blended;
-        cv::addWeighted(colorFrame, 0.2, overlay, 0.8, 0, blended);
+        cv::addWeighted(colorFrame, 0.15, overlay, 0.85, 0, blended);
 
         return cv::imwrite(output_path.string(), blended);
 

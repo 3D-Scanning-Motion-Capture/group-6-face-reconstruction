@@ -25,9 +25,9 @@ int main(int, char *[]) {
         config.mapping_index_file = config.current_dir / ".." / "data" / "mapping_index.txt";
         
         // Optimization parameters
-        config.frame_number = 47;
-        config.num_shape_coeffs_to_optimize = 80;
-        config.num_expr_coeffs_to_optimize = 40;
+        config.frame_number = 33;
+        config.num_shape_coeffs_to_optimize = 60; //80
+        config.num_expr_coeffs_to_optimize = 30; //40
         config.max_optimization_steps = 100;
         config.enable_logging = true;
 
@@ -68,8 +68,8 @@ int main(int, char *[]) {
 
 
         
-        config.dataset_dir = config.data_dir / "aria_talebizadeh_mouthmove";
-        config.frame_number = 79;
+        config.dataset_dir = config.data_dir / "aria_talebizadeh_eyeblink";
+        config.frame_number = 14;
 
 
         // Create pipeline
@@ -94,30 +94,30 @@ int main(int, char *[]) {
         pipeline_eyeblink.saveDeformedMesh(
             shape_coefficients_eyeblink, 
             expr_coefficients_eyeblink,
-            config.output_dir / "deformed_mesh_mouthmove.ply"
+            config.output_dir / "deformed_mesh_fastalk.ply"
         );
 
         pipeline_eyeblink.saveBackprojectedFaceTo2D(
             shape_coefficients_eyeblink, 
             expr_coefficients_eyeblink,
-            config.output_dir / "deformed_mesh_mouthmove.png"
+            config.output_dir / "deformed_mesh_fastalk.png"
         );
 
         pipeline_eyeblink.saveColoredTargetCloud(
-            config.output_dir / "colored_target_cloud_mouthmove.ply"
+            config.output_dir / "colored_target_cloud_fastalk.ply"
         );
 
         // Save results
         pipeline_eyeblink.saveDeformedMesh(
             shape_coefficients_eyeblink, 
             expr_coefficients,
-            config.output_dir / "transfered_smile_mesh.ply"
+            config.output_dir / "transfered_smile_to_fastalk_mesh.ply"
         );
 
         pipeline_eyeblink.saveBackprojectedFaceTo2D(
             shape_coefficients_eyeblink, 
             expr_coefficients,
-            config.output_dir / "transfered_smile_mesh.png"
+            config.output_dir / "transfered_smile_to_fastalk_mesh.png"
         );
 
     } catch (const std::exception& e) {
