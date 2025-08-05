@@ -8,20 +8,27 @@
 #include <pcl/conversions.h>
 #include <pcl/Vertices.h>
 
-bool H5Handler::initModel(const std::string &model_path)
+bool H5Handler::initModel(const std::string &model_path, bool enable_logging)
 {
     H5File file(model_path, H5F_ACC_RDONLY);
+    enable_logging_ = enable_logging;
     dataset = file.openDataSet("shape/representer/points");
 
-    std::cout << "Opened dataset shape/representer/points" << std::endl;
+    if(enable_logging_){
+        std::cout << "Opened dataset shape/representer/points" << std::endl;
+    }
 
 
     hsize_t dims[2];
     dataset.getSpace().getSimpleExtentDims(dims);
-    std::cout << "Dimensions: " << dims[0] << " x " << dims[1] << std::endl;
+    if(enable_logging_){
+        std::cout << "Dimensions: " << dims[0] << " x " << dims[1] << std::endl;
+    }
     std::vector<double> raw(dims[0] * dims[1]);
     dataset.read(raw.data(), PredType::NATIVE_DOUBLE);
-    std::cout << "Read " << raw.size() << " values from dataset." << std::endl;
+    if(enable_logging_){
+        std::cout << "Read " << raw.size() << " values from dataset." << std::endl;
+    }
 
     points = pcl::PointCloud<pcl::PointXYZ>::Ptr(new pcl::PointCloud<pcl::PointXYZ>());
     points->reserve(dims[1]);
@@ -36,8 +43,9 @@ bool H5Handler::initModel(const std::string &model_path)
     }
 
 
-    
-    std::cout << "Loaded " << points->size() << " points from model." << std::endl;
+    if(enable_logging_){
+        std::cout << "Loaded " << points->size() << " points from model." << std::endl;
+    }
 
     // === Load Shape Model ===
     readVectorDataset(file, "shape/model/mean", mean_shape);
@@ -82,7 +90,9 @@ void H5Handler::readVectorDataset(const H5File& file, const std::string& name, E
 
     vec = Eigen::Map<Eigen::VectorXd>(buffer.data(), dims[0]);
 
-    std::cout << "Loaded vector: " << name << " (" << dims[0] << " elements)" << std::endl;
+    if(enable_logging_){
+        std::cout << "Loaded vector: " << name << " (" << dims[0] << " elements)" << std::endl;
+    }
 }
 
 void H5Handler::readMatrixDataset(const H5File& file, const std::string& name, Eigen::MatrixXd& mat)
@@ -97,8 +107,10 @@ void H5Handler::readMatrixDataset(const H5File& file, const std::string& name, E
     ds.read(buffer.data(), PredType::NATIVE_DOUBLE);
 
     mat = Eigen::Map<const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>(buffer.data(), dims[0], dims[1]);
-
-    std::cout << "Loaded matrix: " << name << " (" << dims[0] << "x" << dims[1] << ")" << std::endl;
+    
+    if(enable_logging_){
+        std::cout << "Loaded matrix: " << name << " (" << dims[0] << "x" << dims[1] << ")" << std::endl;
+    }
 }
 
 std::tuple<std::vector<Eigen::Vector3f>, std::vector<std::string>, std::vector<int>>
@@ -317,7 +329,7 @@ bool H5Handler::loadLandmarks(Eigen::MatrixXf &landmark_matrix)
     file.close();
 
     if (values.empty())
-    {
+    {   
         std::cerr << "Error: No data found in file." << std::endl;
         return false;
     }

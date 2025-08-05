@@ -5,6 +5,35 @@
 #include <Eigen/Dense>
 #include <Eigen/Core>
 #include <memory>
+#include "nanoflann.hpp"
+
+// KD-tree adapter for Eigen::Vector3f point clouds
+struct PointCloudAdapter {
+    const std::vector<Eigen::Vector3f>& points;
+    
+    PointCloudAdapter(const std::vector<Eigen::Vector3f>& pts) : points(pts) {}
+    
+    // Must return the number of data points
+    inline size_t kdtree_get_point_count() const { return points.size(); }
+    
+    // Returns the dim'th component of the idx'th point in the class:
+    inline float kdtree_get_pt(const size_t idx, const size_t dim) const {
+        if (dim == 0) return points[idx].x();
+        else if (dim == 1) return points[idx].y();
+        else return points[idx].z();
+    }
+    
+    // Optional bounding-box computation: return false to default to a standard bbox computation loop.
+    template <class BBOX>
+    bool kdtree_get_bbox(BBOX& /*bb*/) const { return false; }
+};
+
+// KD-tree type definition
+typedef nanoflann::KDTreeSingleIndexAdaptor<
+    nanoflann::L2_Simple_Adaptor<float, PointCloudAdapter>,
+    PointCloudAdapter,
+    3 /* dim */
+> KDTree;
 
 class FaceReconstructionOptimizer {
 public:
@@ -22,7 +51,8 @@ public:
         const Eigen::Matrix3f& intrinsics,
         const std::vector<int>& landmark_indices,
         const int num_shape_coeffs_to_optimize,
-        const int num_expr_coeffs_to_optimize
+        const int num_expr_coeffs_to_optimize,
+        const bool enable_logging
     );
 
     // Main optimization function
@@ -426,17 +456,18 @@ private:
     const std::vector<int>& landmark_indices_;
     int num_shape_coeffs_to_optimize_;
     int num_expr_coeffs_to_optimize_; 
+    bool enable_logging_;
+
+    // KD-tree related members
+    mutable std::unique_ptr<PointCloudAdapter> target_cloud_adapter_;
+    mutable std::unique_ptr<KDTree> kdtree_;
 
     // Helper functions
-    std::vector<int> findNearestNeighbors(const std::vector<Eigen::Vector3f>& model_cloud,
-                                        const std::vector<Eigen::Vector3f>& target_cloud) const;
+    std::vector<int> findNearestNeighborsKDTree(const std::vector<Eigen::Vector3f>& model_cloud,
+                                               const std::vector<Eigen::Vector3f>& target_cloud) const;
+    void buildKDTree() const;
 };
 
-
-
-
-
-// Implementation
 // Implementation
 FaceReconstructionOptimizer::FaceReconstructionOptimizer(
     const Eigen::VectorXd& mean_shape,
@@ -451,7 +482,8 @@ FaceReconstructionOptimizer::FaceReconstructionOptimizer(
     const Eigen::Matrix3f& intrinsics,
     const std::vector<int>& landmark_indices,
     const int num_shape_coeffs_to_optimize,
-    const int num_expr_coeffs_to_optimize
+    const int num_expr_coeffs_to_optimize,
+    const bool enable_logging
     )
     : mean_shape_(mean_shape), basis_shape_(basis_shape), var_shape_(var_shape),
       mean_expr_(mean_expr), basis_expr_(basis_expr), var_expr_(var_expr),
@@ -459,7 +491,53 @@ FaceReconstructionOptimizer::FaceReconstructionOptimizer(
       target_landmarks_(target_landmarks), intrinsics_(intrinsics),
       landmark_indices_(landmark_indices),  
     num_shape_coeffs_to_optimize_(num_shape_coeffs_to_optimize),
-    num_expr_coeffs_to_optimize_(num_expr_coeffs_to_optimize) {
+    num_expr_coeffs_to_optimize_(num_expr_coeffs_to_optimize),
+    enable_logging_(enable_logging) {
+    
+    // Build KD-tree for target cloud
+    buildKDTree();
+}
+
+void FaceReconstructionOptimizer::buildKDTree() const {
+    if (!target_cloud_.empty()) {
+        target_cloud_adapter_ = std::make_unique<PointCloudAdapter>(target_cloud_);
+        kdtree_ = std::make_unique<KDTree>(3, *target_cloud_adapter_, nanoflann::KDTreeSingleIndexAdaptorParams(10));
+        kdtree_->buildIndex();
+        if(enable_logging_){
+            std::cout << "Built KD-tree with " << target_cloud_.size() << " target points" << std::endl;
+        }
+    }
+}
+
+std::vector<int> FaceReconstructionOptimizer::findNearestNeighborsKDTree(
+    const std::vector<Eigen::Vector3f>& model_cloud,
+    const std::vector<Eigen::Vector3f>& target_cloud) const {
+    
+    std::vector<int> nn_indices(model_cloud.size());
+    
+    if (!kdtree_ || target_cloud.empty()) {
+        std::fill(nn_indices.begin(), nn_indices.end(), -1);
+        return nn_indices;
+    }
+    
+    for (size_t i = 0; i < model_cloud.size(); ++i) {
+        const float query_pt[3] = { model_cloud[i].x(), model_cloud[i].y(), model_cloud[i].z() };
+        
+        size_t ret_index;
+        float out_dist_sqr;
+        nanoflann::KNNResultSet<float> resultSet(1);
+        resultSet.init(&ret_index, &out_dist_sqr);
+        
+        bool found = kdtree_->findNeighbors(resultSet, &query_pt[0], nanoflann::SearchParameters(10));
+        
+        if (found && ret_index < target_cloud.size()) {
+            nn_indices[i] = static_cast<int>(ret_index);
+        } else {
+            nn_indices[i] = -1;
+        }
+    }
+    
+    return nn_indices;
 }
 
 bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients, 
@@ -483,11 +561,14 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
     std::vector<Eigen::Vector3f> model_cloud = extractPointsOfShape(current_deformed_shape);
     std::vector<Eigen::Vector3f> model_landmarks = getDeformedModelLandmarks(shape_coefficients, expr_coefficients);
     
-    // 1. Dense residuals - nearest neighbor matching with point-to-point and point-to-plane
-    std::vector<int> nn_indices = findNearestNeighbors(model_cloud, target_cloud_);
+    // 1. Dense residuals - KD-tree based nearest neighbor matching with point-to-point and point-to-plane
+    std::vector<int> nn_indices = findNearestNeighborsKDTree(model_cloud, target_cloud_);
     
+    int valid_matches = 0;
     for (size_t i = 0; i < model_cloud.size(); ++i) {
         if (nn_indices[i] >= 0 && nn_indices[i] < static_cast<int>(target_cloud_.size())) {
+            valid_matches++;
+            
             // Get corresponding target normal with validation
             Eigen::Vector3f target_normal = Eigen::Vector3f::UnitZ(); // Default normal
             if (nn_indices[i] < static_cast<int>(target_normals_.size())) {
@@ -506,17 +587,23 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
                 new DenseCostFunction(target_cloud_[nn_indices[i]], target_normal,
                                     mean_shape_, basis_shape_, mean_expr_, basis_expr_,
                                     static_cast<int>(i),
-                                    point_to_point_weight, point_to_plane_weight, num_shape_coeffs_to_optimize_, num_expr_coeffs_to_optimize_);
+                                    point_to_point_weight, point_to_plane_weight, 
+                                    num_shape_coeffs_to_optimize_, num_expr_coeffs_to_optimize_);
             problem.AddResidualBlock(cost_function, nullptr, 
                                    shape_coefficients.data(), expr_coefficients.data());
         }
+    }
+    
+    if(enable_logging_){
+        std::cout << "Added " << valid_matches << " dense correspondences using KD-tree" << std::endl;
     }
 
     // 2. Sparse residuals - landmark matching in 2D
     for (size_t i = 0; i < target_landmarks_.size() && i < landmark_indices_.size(); ++i) {
         ceres::CostFunction* cost_function = 
             new SparseCostFunction(target_landmarks_[i], mean_shape_, basis_shape_,
-                                 mean_expr_, basis_expr_, intrinsics_, landmark_indices_[i], num_shape_coeffs_to_optimize_, num_expr_coeffs_to_optimize_);
+                                 mean_expr_, basis_expr_, intrinsics_, landmark_indices_[i], 
+                                 num_shape_coeffs_to_optimize_, num_expr_coeffs_to_optimize_);
         ceres::LossFunction* loss = new ceres::CauchyLoss(25.0);
         problem.AddResidualBlock(cost_function, loss, 
                                shape_coefficients.data(), expr_coefficients.data());
@@ -542,7 +629,7 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
     ceres::Solver::Options options;
     options.max_num_iterations = max_iterations;
     options.linear_solver_type = ceres::DENSE_QR;
-    options.minimizer_progress_to_stdout = true;
+    options.minimizer_progress_to_stdout = enable_logging_;
     options.function_tolerance = 1e-6;
     options.parameter_tolerance = 1e-8;
 
@@ -550,7 +637,9 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
     ceres::Solver::Summary summary;
     ceres::Solve(options, &problem, &summary);
 
-    std::cout << summary.BriefReport() << std::endl;
+    if(enable_logging_){
+        std::cout << summary.BriefReport() << std::endl;
+    }
     
     return summary.termination_type == ceres::CONVERGENCE;
 }
@@ -565,28 +654,6 @@ std::vector<Eigen::Vector3f> FaceReconstructionOptimizer::extractPointsOfShape(
     }
     
     return points;
-}
-
-std::vector<int> FaceReconstructionOptimizer::findNearestNeighbors(
-    const std::vector<Eigen::Vector3f>& model_cloud,
-    const std::vector<Eigen::Vector3f>& target_cloud) const {
-    std::vector<int> nn_indices(model_cloud.size());
-    
-    for (size_t i = 0; i < model_cloud.size(); ++i) {
-        float min_dist = std::numeric_limits<float>::max();
-        int best_idx = -1;
-        
-        for (size_t j = 0; j < target_cloud.size(); ++j) {
-            float dist = (model_cloud[i] - target_cloud[j]).squaredNorm();
-            if (dist < min_dist) {
-                min_dist = dist;
-                best_idx = static_cast<int>(j);
-            }
-        }
-        nn_indices[i] = best_idx;
-    }
-    
-    return nn_indices;
 }
 
 std::vector<Eigen::Vector3f> FaceReconstructionOptimizer::getDeformedModelLandmarks(
@@ -656,8 +723,10 @@ bool FaceReconstructionOptimizer::saveDeformedModelAsPLY(
     }
     
     file.close();
-    std::cout << "Saved deformed model to: " << filename << std::endl;
-    std::cout << "Number of vertices: " << vertices.size() << std::endl;
+    if(enable_logging_){
+        std::cout << "Saved deformed model to: " << filename << std::endl;
+        std::cout << "Number of vertices: " << vertices.size() << std::endl;
+    }
     
     return true;
 }

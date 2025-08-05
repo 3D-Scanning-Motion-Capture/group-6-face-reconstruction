@@ -426,7 +426,6 @@ bool ImageHandler::computeNormalsFromColoredPointCloud(pcl::PointCloud<pcl::Norm
     cloud->height = 1;
     cloud->is_dense = false;
 
-    std::cout << "Loaded point cloud with " << cloud->size() << " points." << std::endl;
 
     // Step 3: Estimate normals
     normalsOut.reset(new pcl::PointCloud<pcl::Normal>);
@@ -445,7 +444,6 @@ bool ImageHandler::computeNormalsFromColoredPointCloud(pcl::PointCloud<pcl::Norm
         if (pcl::isFinite(n)) validNormals++;
     }
 
-    std::cout << "Computed normals: " << validNormals << " / " << normalsOut->size() << std::endl;
 
     return validNormals > 0;
 }
