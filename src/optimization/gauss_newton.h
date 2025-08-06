@@ -1,9 +1,0 @@
-class GaussNewton {
-
-    public:
-
-    
-
-    private:
-
-};

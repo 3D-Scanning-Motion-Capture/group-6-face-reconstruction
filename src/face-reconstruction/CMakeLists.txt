@@ -26,7 +26,6 @@ find_package(glog REQUIRED)
 find_package(Ceres REQUIRED)
 find_package(HDF5 REQUIRED COMPONENTS C CXX)
 
-find_package(nlohmann_json REQUIRED)
 
 add_definitions("-D_DISABLE_EXTENDED_ALIGNED_STORAGE")
 add_definitions("-DDLIB_NO_GUI_SUPPORT")
@@ -61,11 +60,7 @@ include_directories(${PCL_INCLUDE_DIRS})
 # Source files
 set(SOURCES
         main.cpp
-        basel_face_model.cpp
         ../image_handler/ImageHandler.cpp
-        ../optimization/Residuals.cpp
-        ../optimization/gauss_newton.cpp
-        ../optimization/energy_functions.cpp
         ../image_handler/cnpy.cpp
         procrustes.cpp
         H5Handler.cpp
@@ -73,11 +68,7 @@ set(SOURCES
         
 # Header files
 set(HEADERS
-        basel_face_model.h
         ../image_handler/ImageHandler.h
-        ../optimization/Residuals.h
-        ../optimization/gauss_newton.h
-        ../optimization/energy_functions.h
         procrustes.h
         Eigen.h
         # h5_landmark_extractor.h
@@ -106,7 +97,6 @@ target_link_libraries(face-reconstruction
 # target_link_libraries(landmark_extractor
 #         ${HDF5_LIBRARIES}
 #         Eigen3::Eigen
-#         nlohmann_json::nlohmann_json
 # )
 
 # Set compiler flags

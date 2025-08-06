@@ -5,13 +5,11 @@
 #include <filesystem>
 #include <memory>
 
-#include "basel_face_model.h"
 #include "procrustes.h"
 #include "Eigen.h"
 #include <opencv2/core.hpp>
 #include <opencv2/core/eigen.hpp>      
 #include "../image_handler/ImageHandler.h"
-#include "../optimization/energy_functions.h"
 #include "H5Handler.h"
 #include <igl/procrustes.h>
 
