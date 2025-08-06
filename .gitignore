@@ -10,3 +10,4 @@ src/**/build/**
 /src/face-reconstruction/data/
 /app/
 /build/
+model/**

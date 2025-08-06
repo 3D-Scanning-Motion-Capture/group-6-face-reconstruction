@@ -59,32 +59,110 @@ cmake ..
 make
 ```
 
-#### Running the BFM Generator
+## Data
+
+**Dataset Structure**
+Your dataset should be structured like this:
 
 ```bash
-# Basic usage - requires a model file
-./generate-obj --model ../../sfm_shape_3448.bin
-
-# Specify output file
-./generate-obj --model /path/to/model.bin --output my_face.obj
-
-# With custom shape coefficients
-./generate-obj --model /path/to/model.bin --shape-coeffs 0.5 -0.3 1.2
-
-# With custom color coefficients  
-./generate-obj --model /path/to/model.bin --color-coeffs 0.2 0.8 -0.5
-
-# Show help
-./generate-obj --help
+data/
+└── video_01/                     # Each subdirectory = frames of a single video
+    ├── camera/                   # Camera intrinsic parameters
+    │   └── 00_color_intrinsic.txt
+    ├── color/                    # RGB frames of the scene
+    │   ├── 00000.png
+    │   ├── 00001.png
+    │   └── ...
+    ├── PIPnet_landmarks/         # Facial/keypoint landmarks per frame
+    │   ├── 00000.npy
+    │   ├── 00001.npy
+    │   └── ...
+    └── depth/                    # Depth maps per frame
+        ├── 00000.png
+        ├── 00001.png
+        └── ...
 ```
 
-#### Output Files
+**Explanation**
+- data/ – Root folder for all videos.
+- video_01/ – Each subdirectory contains the full data for one video.
+- camera/ – Contains camera intrinsic file (e.g., 00_color_intrinsic.txt).
+- color/ – Stores the RGB frames (00000.png, 00001.png, …).
+- PIPnet_landmarks/ – Stores landmark keypoints as .npy for each frame.
+- depth/ – Stores the depth maps aligned with the RGB frames.
 
-The generator produces:
-- **OBJ file**: 3D mesh geometry (vertices, faces, texture coordinates)
-- **PNG file**: Frontal rendering of the generated face model
+Each frame index (00000, 00001, …) is consistent across color, landmarks, and depth.
 
-#### Model File Requirements
+
+## Face Reconstruction Usage Guide
+
+The face reconstruction application supports two main operation modes: **reconstruction** and **transfer**.
+
+### Reconstruction Mode (`--recon`)
+
+Performs 3D face reconstruction from a single dataset and outputs the reconstructed mesh and visualization.
+
+```bash
+./face-reconstruction --recon --data-dir ./data/video_1 --model-path ./model/model2019_face12.h5 --output-dir output --frame-number 25 --shape-coeffs 50 --expr-coeffs 30 --max-steps 100 --enable-logging
+```
+
+#### Output Files:
+- `recon-video_1-25.ply.ply` - The reconstructed 3D face mesh
+- `recon-video_1-25.ply.png` - 2D projection of the reconstructed face
+- `colored-cloud-video_1-25.ply` - Colored point cloud of the target face
+
+### Transfer Mode (`--transfer`)
+
+Performs face reconstruction on two datasets and transfers facial expression from the first to the second dataset.
+
+```bash
+./face-reconstruction --transfer --data-dir ./data/video_1 --model-path ./model/model2019_face12.h5 --output-dir output --frame-number 25 --shape-coeffs 50 --expr-coeffs 30 --max-steps 100 --frame-number-2 14 --data-dir-2 ./data/video_2 --enable-logging
+```
+
+#### Additional Output Files (beyond recon mode):
+- `recon-video_2-14.ply.ply` - Reconstructed mesh from second dataset
+- `recon-video_2-14.ply.png` - 2D projection from second dataset
+- `colored-cloud-video_2-14.ply` - Colored point cloud from second dataset
+- `transfer-video_1-25-to-video_2-14.ply` - **Expression transfer result** (second face with first face's expression)
+- `transfer-video_1-25-to-video_2-14.png` - 2D projection of expression transfer
+
+### Parameter Reference
+
+#### Required Parameters
+
+| Parameter | Description | Example |
+|-----------|-------------|---------|
+| `--data-dir` | Path to input data directory containing face images/data | `./data/aria_talebizadeh_smile` |
+| `--model-path` | Path to Basel Face Model file (.h5) | `./model/model2019_face12.h5` |
+| `--output-dir` | Directory where results will be saved | `results` |
+| `--frame-number` | Specific frame number to process from the dataset | 33 |
+
+#### Optional Parameters (with defaults)
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `--shape-coeffs` | 60 | Number of shape coefficients to optimize (controls face geometry) |
+| `--expr-coeffs` | 30 | Number of expression coefficients to optimize (controls facial expressions) |
+| `--max-steps` | 100 | Maximum number of optimization iterations |
+| `--enable-logging` | disabled | Enable detailed logging during processing (flag, no value needed) |
+
+#### Transfer Mode Additional Parameters
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `--data-dir-2` | `./data/aria_talebizadeh_eyeblink` | Path to second dataset for expression transfer |
+| `--frame-number-2` | 14 | Frame number to process from the second dataset |
+
+### Understanding the Parameters
+
+- **Shape Coefficients**: Control the overall geometry and identity of the face (bone structure, face shape)
+- **Expression Coefficients**: Control facial expressions (smile, frown, eye closure, etc.)
+- **Frame Number**: Selects which frame/image from the dataset to process
+- **Max Steps**: Higher values may improve accuracy but increase processing time
+- **Expression Transfer**: Takes the expression from the first dataset and applies it to the face shape from the second dataset
+
+
+# Model File Requirements
 
 The tool expects EOS-format binary model files (`.bin`) containing:
 - Mean face shape and color data
