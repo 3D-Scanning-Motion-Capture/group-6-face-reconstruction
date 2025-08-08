@@ -370,8 +370,8 @@ private:
 
     class ShapeRegularizationCostFunction : public ceres::CostFunction {
     public:
-        ShapeRegularizationCostFunction(double std_dev, int coeff_index, int total_coeffs)
-            : std_dev_(std_dev), coeff_index_(coeff_index) {
+        ShapeRegularizationCostFunction(double std_dev, int coeff_index, int total_coeffs, double reg_weight = 5.0)
+            : std_dev_(std_dev), coeff_index_(coeff_index), reg_weight_(reg_weight) {
             
             set_num_residuals(1);
             mutable_parameter_block_sizes()->push_back(total_coeffs);
@@ -384,8 +384,8 @@ private:
             const double* shape_coeffs = parameters[0];
             int num_coeffs = parameter_block_sizes()[0];
 
-            // Regularization: coeff / std_dev
-            residuals[0] = 0.5  * shape_coeffs[coeff_index_] / std_dev_;
+            // Stronger regularization: reg_weight * coeff / std_dev
+            residuals[0] = reg_weight_ * shape_coeffs[coeff_index_] / std_dev_;
 
             // Compute jacobians if requested
             if (jacobians != nullptr && jacobians[0] != nullptr) {
@@ -394,7 +394,7 @@ private:
                     jacobians[0][i] = 0.0;
                 }
                 // Only the coefficient at coeff_index_ contributes
-                jacobians[0][coeff_index_] = 0.5 / std_dev_;
+                jacobians[0][coeff_index_] = reg_weight_ / std_dev_;
             }
 
             return true;
@@ -403,12 +403,13 @@ private:
     private:
         double std_dev_;
         int coeff_index_;
+        double reg_weight_;
     };
 
     class ExpressionRegularizationCostFunction : public ceres::CostFunction {
     public:
-        ExpressionRegularizationCostFunction(double std_dev, int coeff_index, int total_coeffs)
-            : std_dev_(std_dev), coeff_index_(coeff_index) {
+        ExpressionRegularizationCostFunction(double std_dev, int coeff_index, int total_coeffs, double reg_weight = 8.0)
+            : std_dev_(std_dev), coeff_index_(coeff_index), reg_weight_(reg_weight) {
             
             set_num_residuals(1);
             mutable_parameter_block_sizes()->push_back(total_coeffs);
@@ -421,8 +422,8 @@ private:
             const double* expr_coeffs = parameters[0];
             int num_coeffs = parameter_block_sizes()[0];
 
-            // Regularization: coeff / std_dev
-            residuals[0] = 2 * expr_coeffs[coeff_index_] / std_dev_;
+            // Stronger regularization: reg_weight * coeff / std_dev
+            residuals[0] = reg_weight_ * expr_coeffs[coeff_index_] / std_dev_;
 
             // Compute jacobians if requested
             if (jacobians != nullptr && jacobians[0] != nullptr) {
@@ -431,7 +432,7 @@ private:
                     jacobians[0][i] = 0.0;
                 }
                 // Only the coefficient at coeff_index_ contributes
-                jacobians[0][coeff_index_] = 2 / std_dev_;
+                jacobians[0][coeff_index_] = reg_weight_ / std_dev_;
             }
 
             return true;
@@ -440,6 +441,46 @@ private:
     private:
         double std_dev_;
         int coeff_index_;
+        double reg_weight_;
+    };
+
+    class SmoothnessCostFunction : public ceres::CostFunction {
+    public:
+        SmoothnessCostFunction(int coeff_index_1, int coeff_index_2, int total_coeffs, double smooth_weight = 2.0)
+            : coeff_index_1_(coeff_index_1), coeff_index_2_(coeff_index_2), smooth_weight_(smooth_weight) {
+            
+            set_num_residuals(1);
+            mutable_parameter_block_sizes()->push_back(total_coeffs);
+        }
+
+        bool Evaluate(double const* const* parameters,
+                     double* residuals,
+                     double** jacobians) const override {
+            
+            const double* coeffs = parameters[0];
+            int num_coeffs = parameter_block_sizes()[0];
+
+            // Smoothness constraint: minimize difference between adjacent coefficients
+            residuals[0] = smooth_weight_ * (coeffs[coeff_index_1_] - coeffs[coeff_index_2_]);
+
+            // Compute jacobians if requested
+            if (jacobians != nullptr && jacobians[0] != nullptr) {
+                // Initialize all jacobians to zero
+                for (int i = 0; i < num_coeffs; ++i) {
+                    jacobians[0][i] = 0.0;
+                }
+                // Only the two coefficients contribute
+                jacobians[0][coeff_index_1_] = smooth_weight_;
+                jacobians[0][coeff_index_2_] = -smooth_weight_;
+            }
+
+            return true;
+        }
+
+    private:
+        int coeff_index_1_;
+        int coeff_index_2_;
+        double smooth_weight_;
     };
 
     // Data members
@@ -625,13 +666,29 @@ bool FaceReconstructionOptimizer::optimize(Eigen::VectorXd& shape_coefficients,
         problem.AddResidualBlock(cost_function, nullptr, expr_coefficients.data());
     }
 
-    // Configure solver
+    // 5. Smoothness constraints for shape coefficients
+    for (int i = 0; i < std::min(num_shape_coeffs_to_optimize_ - 1, 20); ++i) {
+        ceres::CostFunction* cost_function = 
+            new SmoothnessCostFunction(i, i + 1, shape_coefficients.size(), 1.5);
+        problem.AddResidualBlock(cost_function, nullptr, shape_coefficients.data());
+    }
+
+    // 6. Smoothness constraints for expression coefficients
+    for (int i = 0; i < std::min(num_expr_coeffs_to_optimize_ - 1, 15); ++i) {
+        ceres::CostFunction* cost_function = 
+            new SmoothnessCostFunction(i, i + 1, expr_coefficients.size(), 2.5);
+        problem.AddResidualBlock(cost_function, nullptr, expr_coefficients.data());
+    }
+
+    // Configure solver with improved settings
     ceres::Solver::Options options;
     options.max_num_iterations = max_iterations;
-    options.linear_solver_type = ceres::DENSE_QR;
+    options.linear_solver_type = ceres::SPARSE_NORMAL_CHOLESKY; // Better for larger problems
     options.minimizer_progress_to_stdout = enable_logging_;
-    options.function_tolerance = 1e-6;
-    options.parameter_tolerance = 1e-8;
+    options.function_tolerance = 1e-8; // Tighter tolerance
+    options.parameter_tolerance = 1e-10; // Tighter parameter tolerance
+    options.gradient_tolerance = 1e-12;
+    options.num_threads = 4; // Use multiple threads if available
 
     // Solve
     ceres::Solver::Summary summary;

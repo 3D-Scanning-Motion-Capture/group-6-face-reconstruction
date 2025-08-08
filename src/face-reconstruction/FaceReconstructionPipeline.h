@@ -38,7 +38,7 @@ public:
         int frame_number = 29;
         int num_shape_coeffs_to_optimize = 80;
         int num_expr_coeffs_to_optimize = 40;
-        int max_optimization_steps = 100;
+        int max_optimization_steps = 250;
         bool enable_logging = true;
     };
 
